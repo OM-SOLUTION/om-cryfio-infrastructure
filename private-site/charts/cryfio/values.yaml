@@ -1,2 +1,37 @@
-# Settings for the cryfio chart. Left empty here: Terraform fills them from config.yaml at deploy time.
-{}
+# Defaults for the cryfio chart. Terraform (private-site/terraform/cryfio.tf) overrides them from the plan's
+# merged config and the cloud contract at deploy time.
+tls:
+  mode: selfsigned            # selfsigned (no public domain) | letsencrypt
+acme:
+  email: ""
+  environment: staging        # staging | production (only used with letsencrypt)
+namespaces:
+  - cryfio-app
+  - cryfio-data
+  - cryfio-admin
+  - cryfio-ops
+domain: cryfio.test
+hosts:
+  api: api
+  s3: s3
+images:                       # pinned by digest in config.example.yaml (versions:)
+  postgres: ""
+  dolibarr: ""
+  rclone: ""
+  busybox: ""
+recovery:                     # replacement server: restore the databases from the bucket, keep the sync suspended
+  enabled: false
+  archiveSuffix: "-r1"
+sync:
+  maxDelete: 50              # the replica sync stops if a run would delete more files than this (AR-09)
+s3:                           # the cloud-site bucket (from the cloud contract; the access key is a Secret)
+  endpointUrl: ""
+  bucket: ""
+  region: garage              # must match the store's region, or Garage rejects the requests (HTTP 400)
+dolibarr:
+  urlRoot: http://localhost:8081   # how administrators reach it (kubectl port-forward); fixed when Dolibarr is installed
+  documentsStorageSize: 2Gi
+  dbStorageSize: 2Gi
+postgres:
+  storageSize: 5Gi
+  backupRetention: 14d        # base backups and archived WAL older than this are removed from the bucket

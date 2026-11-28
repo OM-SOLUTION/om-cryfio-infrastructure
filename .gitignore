@@ -11,3 +11,4 @@ age.key
 *.age
 kubeconfig*
 secrets/*.dec.*
+secrets/*/*.enc.yaml

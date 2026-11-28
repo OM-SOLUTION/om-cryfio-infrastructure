@@ -19,8 +19,14 @@ cloud:
 server:
 	@$(NEED_PROFILE)
 	@echo "make server [$(PROFILE)]: not implemented yet" >&2; exit 1
+# Deploys onto k3s with private-site/terraform: shows the plan and asks before applying. State is kept per plan in
+# state/<profile>/. The pinned chart archives must be in build/charts/.
 cluster:
 	@$(NEED_PROFILE)
-	@echo "make cluster [$(PROFILE)]: not implemented yet" >&2; exit 1
+	@$(RESOLVE) $(PROFILE) --quiet
+	@mkdir -p state/$(PROFILE)
+	@cd private-site/terraform && terraform init -input=false -reconfigure \
+	  -backend-config=path=../../state/$(PROFILE)/private-site.tfstate >/dev/null && \
+	  terraform apply -var config_file=../../build/$(PROFILE)/config.yaml -var charts_dir=../../build/charts
 check:
 	@echo "make check: not implemented yet" >&2; exit 1

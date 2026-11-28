@@ -1,1 +1,8 @@
-# k3s settings for the private server, read when k3s is installed.
+# k3s settings for the private-site server. install-k3s.sh fills in NODE_IP (the node's fixed address) and
+# FLANNEL_IFACE (the interface that holds it) and writes the result to /etc/rancher/k3s/config.yaml.
+node-ip: ${NODE_IP}
+advertise-address: ${NODE_IP}
+flannel-iface: ${FLANNEL_IFACE}
+tls-san:
+  - ${NODE_IP}
+write-kubeconfig-mode: "0600"

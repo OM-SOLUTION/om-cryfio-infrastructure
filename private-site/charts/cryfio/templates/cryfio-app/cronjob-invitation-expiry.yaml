@@ -1,1 +1,24 @@
-# Scheduled job that expires sharing invitations nobody accepted in time.
+# Placeholder for the job that expires sharing invitations nobody accepted in time (7 days, SH-15). It only logs
+# "not implemented" until the backend delivers the real logic.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: invitation-expiry
+  namespace: cryfio-app
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: placeholder
+              image: {{ .Values.images.busybox | quote }}
+              command: ["sh", "-c", "echo 'invitation-expiry: not implemented yet'"]
+              resources:
+                limits: {memory: 32Mi, cpu: 50m}

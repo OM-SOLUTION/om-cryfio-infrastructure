@@ -1,2 +1,13 @@
-# Runs MinIO on the self-hosted cloud server. It listens only on the WireGuard interface,
-# so the bucket can be reached through the tunnel and never from the internet.
+# Garage on the self-hosted cloud-site server, pinned by digest. Host networking lets it bind the WireGuard
+# address only (set in /etc/garage.toml by setup.sh), so the bucket is reachable through the tunnel and never
+# from the local network or the internet.
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    container_name: garage
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /etc/garage.toml:/etc/garage.toml:ro
+      - /var/lib/garage/meta:/var/lib/garage/meta
+      - /var/lib/garage/data:/var/lib/garage/data

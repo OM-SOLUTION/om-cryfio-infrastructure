@@ -24,7 +24,7 @@ Android app ──HTTPS (api., s3.)──▶ Private site (k3s) ──WireGuard�
   - PostgreSQL through CloudNativePG, with WAL archiving to the cloud bucket.
   - The object store: Garage in production, MinIO as the development placeholder.
   - Dolibarr with its own PostgreSQL, not exposed publicly.
-  - An rclone sync CronJob and the WireGuard gateway pod.
+  - An rclone sync CronJob. The WireGuard tunnel to the cloud site runs on the private-site server itself (`private-site/host/wireguard.sh`), not as a pod.
   - Prometheus, Grafana and Loki.
 - The cloud site has two interchangeable implementations behind one contract:
   - `cloud-site/aws/`: the reference deployment on AWS, with an EC2 WireGuard peer, an S3 bucket, an S3 interface endpoint and IAM.

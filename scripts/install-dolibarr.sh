@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# One-time Dolibarr install on PostgreSQL (the image does not install itself with PostgreSQL). It drives the
+# install wizard's own pages from inside the Dolibarr pod, in the wizard's order: configuration (step1), tables and
+# data (step2), administrator account (step5), which also writes install.lock into the documents volume. The
+# database and administrator passwords come from the pod's environment (Secrets), never from this script.
+# Safe to run again: it does nothing when install.lock already exists.
+#   KUBECONFIG=~/.kube/cryfio-local.yaml scripts/install-dolibarr.sh
+# To open Dolibarr afterwards (it is not exposed publicly):
+#   kubectl -n cryfio-admin port-forward svc/dolibarr 8081:80   then browse to http://localhost:8081
+set -euo pipefail
+
+NS="${NS:-cryfio-admin}"
+URL_ROOT="${URL_ROOT:-http://localhost:8081}"       # must equal dolibarr.urlRoot in the chart values
+
+kubectl -n "$NS" exec -i deploy/dolibarr -- sh -s "$URL_ROOT" <<'POD'
+set -eu
+URL_ROOT="$1"; B=http://localhost/install
+if [ -f /var/www/documents/install.lock ]; then echo "already installed (install.lock exists)"; exit 0; fi
+text() { sed -E 's/<script[^>]*>.*<\/script>//g; s/<[^>]*>/ /g' | tr -s ' \t\n' ' ' | sed -E 's/(\(function|jQuery\().*//' ; }
+post() { p="$1"; shift; curl -s -L -X POST "$B/$p" "$@"; }
+L="--data-urlencode testpost=ok --data-urlencode action=set --data-urlencode selectlang=en_US"
+echo "== step 1: configuration =="
+post step1.php $L \
+  --data-urlencode main_dir=/var/www/html --data-urlencode main_data_dir=/var/www/documents \
+  --data-urlencode "main_url=$URL_ROOT" --data-urlencode db_name=dolibarr --data-urlencode db_type=pgsql \
+  --data-urlencode db_host="$DOLI_DB_HOST" --data-urlencode db_port="$DOLI_DB_HOST_PORT" --data-urlencode db_prefix=llx_ \
+  --data-urlencode db_user="$DOLI_DB_USER" --data-urlencode db_pass="$DOLI_DB_PASSWORD" \
+  --data-urlencode db_user_root= --data-urlencode db_pass_root= | text | cut -c1-600; echo
+echo "== step 2: tables and data (can take a few minutes) =="
+post step2.php $L --max-time 900 | text | cut -c1-500; echo
+echo "== step 5: administrator account and lock =="
+post step5.php $L --data-urlencode login=admin --data-urlencode "pass=$DOLI_ADMIN_PASSWORD" \
+  --data-urlencode "pass_verif=$DOLI_ADMIN_PASSWORD" --data-urlencode versionfrom=0.0.0 --data-urlencode versionto=auto \
+  | text | cut -c1-500; echo
+# The wizard does not write the lock itself. Create it the way the image's own start script does, so the install
+# pages cannot be used again, and make the configuration file read-only.
+touch /var/www/documents/install.lock
+chown www-data:www-data /var/www/documents/install.lock
+chmod 400 /var/www/documents/install.lock
+chmod 400 /var/www/html/conf/conf.php
+ls -l /var/www/documents/install.lock | awk '{print $1, $NF}'
+POD

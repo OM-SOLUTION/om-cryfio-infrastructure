@@ -1,3 +1,55 @@
-# Certificate issuer for the cluster. With tls.mode letsencrypt it uses Let's Encrypt (staging first,
-# then production). With tls.mode selfsigned it creates a local certificate authority inside the
-# cluster, for plans with no public domain.
+# Certificate issuer for the cluster, always named cryfio-issuer so ingresses do not depend on the plan.
+# tls.mode selfsigned: cert-manager creates a local certificate authority (a 10-year CA certificate in the
+#   cert-manager namespace) and cryfio-issuer signs with it. For plans with no public domain.
+# tls.mode letsencrypt: cryfio-issuer is Let's Encrypt (staging or production) with the HTTP-01 challenge.
+{{- if eq .Values.tls.mode "selfsigned" }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: cryfio-selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cryfio-local-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: OM-Cryfio local CA
+  secretName: cryfio-local-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: cryfio-selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: cryfio-issuer
+spec:
+  ca:
+    secretName: cryfio-local-ca
+{{- else if eq .Values.tls.mode "letsencrypt" }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: cryfio-issuer
+spec:
+  acme:
+    email: {{ required "acme.email is required with tls.mode letsencrypt" .Values.acme.email | quote }}
+    server: {{ if eq .Values.acme.environment "production" }}https://acme-v02.api.letsencrypt.org/directory{{ else }}https://acme-staging-v02.api.letsencrypt.org/directory{{ end }}
+    privateKeySecretRef:
+      name: cryfio-issuer-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+{{- else }}
+{{- fail (printf "tls.mode must be selfsigned or letsencrypt, not %q" .Values.tls.mode) }}
+{{- end }}

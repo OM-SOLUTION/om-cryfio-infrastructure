@@ -1,2 +1,10 @@
-# Template for the WireGuard server configuration on the cloud site.
-# Both the AWS and self-hosted versions use it, so the tunnel is set up the same way.
+# WireGuard server on the cloud site. The AWS and self-hosted versions both render this template, so the tunnel
+# is set up the same way. The private key stays in a root-only file on the server and is loaded when the
+# interface starts, so it never appears in this file. Peers (the private site) live in a separate file, so
+# re-rendering this template never removes them.
+# Variables: server_address (for example 10.99.0.1/29), listen_port (51820), private_key_file.
+[Interface]
+Address = ${server_address}
+ListenPort = ${listen_port}
+PostUp = wg set %i private-key ${private_key_file}
+PostUp = if [ -f /etc/wireguard/wg0-peers.conf ]; then wg addconf %i /etc/wireguard/wg0-peers.conf; fi

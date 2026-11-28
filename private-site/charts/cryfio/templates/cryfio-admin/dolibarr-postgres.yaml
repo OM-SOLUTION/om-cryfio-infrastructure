@@ -1,1 +1,93 @@
-# Dolibarr's own PostgreSQL database, kept separate from the main application database.
+# Dolibarr's own PostgreSQL (AR-23), kept separate from the application database. Same design as the main one:
+# CloudNativePG, one instance, requests equal to limits, write-ahead log and a nightly base backup sent to the
+# cloud-site bucket through the Barman Cloud plugin (path dolibarr/).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: dolibarr-replica
+  namespace: cryfio-admin
+spec:
+  retentionPolicy: {{ .Values.postgres.backupRetention | quote }}
+  configuration:
+    destinationPath: "s3://{{ .Values.s3.bucket }}/dolibarr/"
+    endpointURL: {{ .Values.s3.endpointUrl | quote }}
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: cloud-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: cloud-s3
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_DEFAULT_REGION
+        value: {{ .Values.s3.region | quote }}
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: dolibarr-db
+  namespace: cryfio-admin
+spec:
+  instances: 1
+  imageName: {{ .Values.images.postgres | quote }}
+  storage:
+    size: {{ .Values.dolibarr.dbStorageSize }}
+    storageClass: local-path
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 250m
+  monitoring:
+    enablePodMonitor: true
+{{- if .Values.recovery.enabled }}
+  bootstrap:
+    recovery:
+      source: origin
+      database: dolibarr
+      owner: dolibarr
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: dolibarr-replica
+          serverName: dolibarr-db
+{{- else }}
+  bootstrap:
+    initdb:
+      database: dolibarr
+      owner: dolibarr
+{{- end }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: dolibarr-replica
+        serverName: dolibarr-db{{ if .Values.recovery.enabled }}{{ .Values.recovery.archiveSuffix }}{{ end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: dolibarr-db-nightly
+  namespace: cryfio-admin
+spec:
+  schedule: "0 30 3 * * *"
+  immediate: true
+  method: plugin
+  cluster:
+    name: dolibarr-db
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

@@ -1,2 +1,109 @@
-# Runs Dolibarr, the ERP used for administration. It talks to the backend
-# through an internal admin API secured with mutual TLS.
+# Dolibarr, the ERP used for administration (AD-01, AD-06): one replica, the official image pinned by digest, its
+# database host and credentials taken from its own PostgreSQL. Documents and external modules live on volumes so
+# they survive restarts. With PostgreSQL the image does not install itself: the install wizard is run once
+# (scripts/install-dolibarr.sh), and the install.lock it leaves in the documents volume prevents a second install.
+# The image's start script runs as root and hands Apache over to www-data, so the container cannot be forced to
+# run as a non-root user.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dolibarr-documents
+  namespace: cryfio-admin
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: {{ .Values.dolibarr.documentsStorageSize }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dolibarr-custom
+  namespace: cryfio-admin
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 500Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dolibarr
+  namespace: cryfio-admin
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dolibarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dolibarr
+        app.kubernetes.io/part-of: om-cryfio
+    spec:
+      containers:
+        - name: dolibarr
+          image: {{ .Values.images.dolibarr | quote }}
+          ports:
+            - containerPort: 80
+          env:
+            - name: DOLI_DB_TYPE
+              value: pgsql
+            - name: DOLI_DB_HOST
+              value: dolibarr-db-rw
+            - name: DOLI_DB_HOST_PORT
+              value: "5432"
+            - name: DOLI_DB_NAME
+              value: dolibarr
+            - name: DOLI_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dolibarr-db-app
+                  key: username
+            - name: DOLI_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dolibarr-db-app
+                  key: password
+            - name: DOLI_URL_ROOT
+              value: {{ .Values.dolibarr.urlRoot | quote }}
+            - name: DOLI_INSTALL_AUTO
+              value: "0"
+            - name: DOLI_PROD
+              value: "1"
+            - name: DOLI_ADMIN_LOGIN
+              value: admin
+            - name: DOLI_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dolibarr-admin
+                  key: DOLI_ADMIN_PASSWORD
+          volumeMounts:
+            - name: documents
+              mountPath: /var/www/documents
+            - name: custom
+              mountPath: /var/www/html/custom
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+              cpu: 500m
+      volumes:
+        - name: documents
+          persistentVolumeClaim:
+            claimName: dolibarr-documents
+        - name: custom
+          persistentVolumeClaim:
+            claimName: dolibarr-custom

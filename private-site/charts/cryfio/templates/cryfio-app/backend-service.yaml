@@ -1,1 +1,13 @@
-# Internal network address for the backend, used by the ingress and by Dolibarr.
+# Internal address of the backend (port 8080), used by the ingress (api.<domain>) and, later, by Dolibarr.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: cryfio-app
+spec:
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

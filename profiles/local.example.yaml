@@ -10,5 +10,6 @@ cloud:
     server_endpoint: "192.168.1.44"  # LAN address of the cloud-site server (verify after reinstall)
 private_site:
   kubeconfig: ~/.kube/cryfio-local.yaml
+  node_ip: 192.168.56.10             # fixed address of the private-site server (host-only network)
 object_store:
   type: minio                        # test data only
