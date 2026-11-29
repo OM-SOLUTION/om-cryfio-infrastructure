@@ -28,5 +28,8 @@ cluster:
 	@cd private-site/terraform && terraform init -input=false -reconfigure \
 	  -backend-config=path=../../state/$(PROFILE)/private-site.tfstate >/dev/null && \
 	  terraform apply -var config_file=../../build/$(PROFILE)/config.yaml -var charts_dir=../../build/charts
+# Health check of a plan: one page, one line per item (OK, WARN or PROBLEM). Reads only; see scripts/check.sh.
 check:
-	@echo "make check: not implemented yet" >&2; exit 1
+	@$(NEED_PROFILE)
+	@$(RESOLVE) $(PROFILE) --quiet
+	@bash scripts/check.sh $(PROFILE)
