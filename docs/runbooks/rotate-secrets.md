@@ -26,8 +26,9 @@ the sync and a base backup, then delete the old key. The PostgreSQL ObjectStores
 ## WireGuard keys (not drilled)
 
 On the private-site server: `sudo rm /etc/wireguard/client.key`, re-run `private-site/host/wireguard.sh` (it generates a new key
-and prints the public key). On the cloud-site server re-run `setup.sh` with `PEER_PUBLIC_KEY=<new>`. The tunnel is down between the
-two steps, so schedule it outside a sync run. For the cloud side: replace `/etc/wireguard/server.key`, restart `wg-quick@wg0`, put
+and prints the public key). On the cloud-site server re-run `setup.sh` with `PEER_PUBLIC_KEY=<new>`: it adds the new key and removes
+every other peer from the running tunnel, so the old key is revoked at once (check with `sudo wg show wg0`). The tunnel is down between
+the two steps, so schedule it outside a sync run. For the cloud side: replace `/etc/wireguard/server.key`, restart `wg-quick@wg0`, put
 the new public key into the cloud contract (`wireguard.server_public_key`) and re-run `wireguard.sh` on the private site.
 
 ## Passwords (not drilled)

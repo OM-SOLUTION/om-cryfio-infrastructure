@@ -60,7 +60,9 @@ would otherwise wipe the replica).
 1. Build the server: `install.md` steps 2 and 3 (host scripts: `hardening.sh`, `wireguard.sh` with a new key and a free tunnel
    address, `install-k3s.sh`). The age private key is not in the repository: it must come from the operator's own backup.
 2. On the cloud-site server register the new key: `sudo wg set wg0 peer <public key> allowed-ips <address>/32`, and make it
-   permanent with `PEER_PUBLIC_KEY=... PEER_ADDRESS=... bash setup.sh`. Needs a person with sudo on the cloud site.
+   permanent with `PEER_PUBLIC_KEY=... PEER_ADDRESS=... bash setup.sh`. `setup.sh` keeps only that peer: the lost server's key is
+   revoked at once (during a rehearsal with the original server still in use, use only the `wg set` command). Needs a person with sudo
+   on the cloud site.
 3. Copy `secrets/<plan>` for the new plan, then `make cluster PROFILE=<recovery plan>`.
 4. `scripts/init-garage.sh <plan>` (bucket and keys), then `scripts/restore-files.sh` (section 2).
 5. Check the data, then switch to the normal plan (`recovery.enabled: false`) so the sync runs again, after the new archive has

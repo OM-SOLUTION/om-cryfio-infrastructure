@@ -54,3 +54,9 @@ versions:                           # TODO: pin every image and chart version, t
   rclone_image: "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"  # verified 2026-11-28
   redis_image: "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"  # the version the backend's compose file uses, verified 2026-12-02
   kube_prometheus_stack_chart: "94.2.0"  # prometheus-community chart (app v0.95.2), verified 2026-11-28
+chart_sha256:                       # SHA-256 of each chart archive: equals the digest in its official index; checked by scripts/verify-images.sh
+  cert_manager_chart: "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
+  cloudnative_pg_chart: "9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
+  plugin_barman_cloud_chart: "7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd"
+  garage_chart: "47bea87da62980dc53768e903df3c49c771d4cb416cce15169431ac0f9428347"
+  kube_prometheus_stack_chart: "5717fa4bc926902b60353bbf162201cb040f627ce7dd7286de6596327ad5301b"

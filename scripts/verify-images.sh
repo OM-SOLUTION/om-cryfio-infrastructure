@@ -3,24 +3,39 @@
 # OM-Cryfio: verify the pinned images and charts
 # =============================================================================
 # Checks that every image and chart pinned under `versions:` really exists at its
-# official source, and that every image digest still matches what the registry
-# serves for that tag. Run it before a deployment and as part of the update
-# routine (docs/runbooks/upgrade.md).
+# official source, that every image digest still matches what the registry
+# serves for that tag, and that every chart's SHA-256 (`chart_sha256:`) matches
+# both the official index and the archive in build/charts/ that Terraform
+# installs. Run it before a deployment and as part of the update routine
+# (docs/runbooks/upgrade.md).
 #
 # Needs python3 with PyYAML and internet access (it is quick, a few small
 # requests):
 #   scripts/verify-images.sh build/local/config.yaml
 # (the merged config written by `make plan PROFILE=local`)
 #
+# With --local-only it needs no internet and only checks the chart archives
+# against the pinned SHA-256; `make cluster` runs it that way before deploying.
+# CHARTS_DIR overrides the folder holding the archives.
+#
 # Exit status 0 when everything checks out, 1 when something is missing or
 # changed.
 # =============================================================================
 set -euo pipefail
 
-CONFIG="${1:?usage: verify-images.sh <merged config.yaml>}"
+CONFIG="${1:?usage: verify-images.sh <merged config.yaml> [--local-only]}"
+MODE="${2:-}"
+CHARTS_DIR="${CHARTS_DIR:-$(cd "$(dirname "$0")/.." && pwd)/build/charts}"
 
-python3 - "$CONFIG" <<'PY'
+if [ -n "$MODE" ] && [ "$MODE" != "--local-only" ]; then
+  echo "unknown option: $MODE" >&2
+  exit 2
+fi
+
+python3 - "$CONFIG" "$CHARTS_DIR" "$MODE" <<'PY'
+import hashlib
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -35,7 +50,11 @@ import yaml
 # -----------------------------------------------------------------------------
 UA = {"User-Agent": "curl/8.5.0"}   # some chart sites refuse Python's default agent
 
-versions = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))["versions"]
+config = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+versions = config["versions"]
+chart_pins = config.get("chart_sha256") or {}
+charts_dir = sys.argv[2]
+local_only = sys.argv[3] == "--local-only"
 
 # Chart repositories: key in versions -> (index url, chart name)
 CHARTS = {
@@ -60,14 +79,37 @@ def get(url, headers=None, method="GET"):
 # -----------------------------------------------------------------------------
 # Checks: each returns (ok, detail)
 # -----------------------------------------------------------------------------
+def check_archive(key, version):
+    """The archive Terraform installs must be exactly the pinned one."""
+    name = CHARTS[key][1]
+    pinned = chart_pins.get(key)
+    if not pinned:
+        return False, "no SHA-256 pinned under chart_sha256"
+    path = os.path.join(charts_dir, f"{name}-{version}.tgz")
+    if not os.path.exists(path):
+        if local_only:
+            return False, f"archive {name}-{version}.tgz is not in {charts_dir}"
+        return True, "archive not downloaded"
+    with open(path, "rb") as archive:
+        actual = hashlib.sha256(archive.read()).hexdigest()
+    if actual != pinned:
+        return False, f"ARCHIVE DIFFERS: pinned {pinned[:12]}, file {actual[:12]}"
+    return True, "archive matches " + pinned[:12]
+
+
 def check_chart(key, version):
+    if local_only:
+        return check_archive(key, version)
     url, name = CHARTS[key]
     if url not in indexes:
         indexes[url] = yaml.safe_load(get(url).read())
     found = [e for e in indexes[url]["entries"].get(name, []) if str(e["version"]) == str(version)]
-    if found:
-        return True, "digest " + found[0]["digest"][:12]
-    return False, f"version {version} not in the {name} index"
+    if not found:
+        return False, f"version {version} not in the {name} index"
+    published = found[0]["digest"]
+    if chart_pins.get(key) != published:
+        return False, f"pinned SHA-256 is not the one in the {name} index ({published[:12]})"
+    return check_archive(key, version)
 
 
 def check_image(ref):
@@ -129,6 +171,8 @@ def check_k3s(version):
 # -----------------------------------------------------------------------------
 bad = 0
 for key, value in versions.items():
+    if local_only and key not in CHARTS:
+        continue
     if value in ("", None):
         status = (False, "not pinned (empty)")
     else:
