@@ -26,6 +26,7 @@ set -euo pipefail
 TUNNEL_ADDRESS="${TUNNEL_ADDRESS:-10.99.0.1/29}"   # cloud.wireguard.tunnel_cidr, first address
 WG_PORT="${WG_PORT:-51820}"                         # cloud.wireguard.port
 LAN_CIDR="${LAN_CIDR:-192.168.1.0/24}"              # where the private site's tunnel arrives from
+SSH_CIDR="${SSH_CIDR:-$LAN_CIDR}"                  # the only network allowed to open SSH connections
 BUCKET="${BUCKET:-om-cryfio-replica}"               # cloud.bucket.name
 KEY_NAME="${KEY_NAME:-cryfio-private-site}"         # name of the S3 access key
 CAPACITY="${CAPACITY:-300G}"                        # space Garage may use on this server
@@ -104,6 +105,15 @@ if [ -n "$PEER_PUBLIC_KEY" ]; then
     | s tee /etc/wireguard/wg0-peers.conf >/dev/null
   s chmod 600 /etc/wireguard/wg0-peers.conf
   s wg addconf wg0 /etc/wireguard/wg0-peers.conf
+
+  # addconf only adds. Remove every other key from the running tunnel, so a replaced key stops working now
+  # and not only after the next restart.
+  for old_key in $(s wg show wg0 peers); do
+    if [ "$old_key" != "$PEER_PUBLIC_KEY" ]; then
+      s wg set wg0 peer "$old_key" remove
+      echo "removed old peer: $old_key"
+    fi
+  done
   echo "peer: ${PEER_PUBLIC_KEY} ($PEER_ADDRESS)"
 fi
 
@@ -112,7 +122,21 @@ fi
 # 3. Firewall (everything incoming is denied except these rules)
 # -----------------------------------------------------------------------------
 log "firewall"
-s ufw allow 22/tcp >/dev/null
+
+# SSH only from the administrator's network. Never lock out the person running this: stop if their own SSH
+# session comes from outside that network.
+if [ -n "${SSH_CONNECTION:-}" ]; then
+  client_ip="${SSH_CONNECTION%% *}"
+  if ! python3 -I -c 'import ipaddress, sys; sys.exit(0 if ipaddress.ip_address(sys.argv[1]) in ipaddress.ip_network(sys.argv[2]) else 1)' \
+         "$client_ip" "$SSH_CIDR"; then
+    echo "your SSH session comes from $client_ip, outside SSH_CIDR=$SSH_CIDR: firewall left unchanged" >&2
+    exit 1
+  fi
+fi
+s ufw allow from "$SSH_CIDR" to any port 22 proto tcp comment 'SSH from the admin network' >/dev/null
+# Remove the earlier rule that allowed SSH from every address (nothing happens if it is not there).
+s ufw delete allow 22/tcp >/dev/null 2>&1 || true
+
 s ufw allow from "$LAN_CIDR" to any port "$WG_PORT" proto udp comment 'WireGuard from LAN' >/dev/null
 s ufw allow in on wg0 to "$TUNNEL_IP" port 3900 proto tcp comment 'Garage S3 over WireGuard' >/dev/null
 s ufw --force enable >/dev/null

@@ -18,8 +18,9 @@ The routine for keeping the platform current, and how to move each part to a new
 Take a base backup first (`Backup` resource, method `plugin`, in each database namespace) and check the sync ran.
 
 - **Charts and images:** change the version in the profile or in `config.example.yaml`, download the chart archive into `build/charts/`
-  (through Windows on this workstation: WSL downloads are very slow), verify its checksum against the chart index, then
-  `make cluster PROFILE=<name>` and read the plan before approving it. Roll back with `helm rollback <release> -n <namespace>` or by
+  (through Windows on this workstation: WSL downloads are very slow), put its SHA-256 (the `digest` of that version in the chart index)
+  under `chart_sha256`, run `verify-images.sh`, then `make cluster PROFILE=<name>` and read the plan before approving it. `make cluster`
+  stops if an archive in `build/charts/` differs from its pinned SHA-256. Roll back with `helm rollback <release> -n <namespace>` or by
   restoring the old version and applying again. Chart CRDs are installed once; a chart upgrade may need its CRDs applied by hand
   (read the chart's notes).
 - **k3s:** `K3S_VERSION=<new> NODE_IP=<address> ./install-k3s.sh` on the server (it installs the pinned version over the old one,

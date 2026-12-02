@@ -9,7 +9,8 @@ This repository sets up both sites:
 
 The Android app, the Spring Boot backend and the Dolibarr module are developed separately. Until their images exist, the cluster runs placeholders.
 
-> **Status:** skeleton. Every file is a placeholder that describes what it will contain. Nothing has been deployed yet.
+> **Status:** the `local` plan (private site and self-hosted cloud site on a local network, test data only) is deployed.
+> The AWS cloud site is still a placeholder.
 
 ## Architecture
 
@@ -28,7 +29,7 @@ Android app ──HTTPS (api., s3.)──▶ Private site (k3s) ──WireGuard�
   - Prometheus, Grafana and Loki.
 - The cloud site has two interchangeable implementations behind one contract:
   - `cloud-site/aws/`: the reference deployment on AWS, with an EC2 WireGuard peer, an S3 bucket, an S3 interface endpoint and IAM.
-  - `cloud-site/selfhosted/`: a dedicated server running WireGuard and MinIO, used until AWS is available.
+  - `cloud-site/selfhosted/`: a dedicated server running WireGuard and Garage, used until AWS is available.
 
   Switching between them is a configuration change (`cloud.provider`) plus the migration runbook. The only link between the two sites is the set of values listed in [`cloud-site/contract/outputs-schema.md`](cloud-site/contract/outputs-schema.md).
 
@@ -42,8 +43,8 @@ The software requirements specification (SRS) and the architecture diagram are t
 | `private-site/host/` | One-time server setup: k3s install, hardening, power settings |
 | `private-site/terraform/` | Namespaces, secrets, operators, monitoring and the chart, deployed onto the cluster |
 | `private-site/charts/cryfio/` | Our own Helm chart; templates grouped by namespace |
-| `secrets/` | SOPS-encrypted files, one folder per plan (safe to commit) |
-| `scripts/` | WireGuard key generation, smoke test, restore drill, image-tag verification |
+| `secrets/` | SOPS-encrypted files, one folder per plan, kept outside git (this repository is public); only the README is committed |
+| `scripts/` | Health check, version and checksum verification, object-store setup, file restore |
 | `docs/runbooks/` | Install, upgrade, restore, secret rotation, self-hosted → AWS migration |
 | `dev/` | Compose stack (PostgreSQL, MinIO, Dolibarr) for developing before the cluster exists |
 | `config.example.yaml` | Defaults shared by every plan |
@@ -64,7 +65,7 @@ Terraform runs from the operator workstation. k3s is installed by script on the 
 1. Pick a plan from `profiles/` (for now `local`). Copy `profiles/<name>.example.yaml` to `profiles/<name>.yaml`. The copy is git-ignored. Fill in every `CHANGEME` and `TODO`.
 2. Run `make plan PROFILE=<name>` to see the merged result and what is still unfilled. `make` merges the profile with `config.example.yaml` into `build/<name>/config.yaml`, which Terraform and the chart read.
 3. Generate an age key with `age-keygen` and put its public key in `.sops.yaml`. The private key never goes into git.
-4. Keep secrets in `secrets/<name>/*.enc.yaml`, always encrypted with SOPS.
+4. Keep secrets in `secrets/<name>/*.enc.yaml`, always encrypted with SOPS. They are **not** committed, not even encrypted: keep an offline copy of them and of the age key. [`secrets/README.md`](secrets/README.md) lists what each file holds.
 
 Image tags and chart versions under `versions:` are pinned explicitly and checked with `scripts/verify-images.sh`. Never commit a real profile (`profiles/<name>.yaml`), the merged config, the age key, kubeconfigs or Terraform state; `.gitignore` covers them. State, secrets and the kubeconfig are kept per plan, so switching plans never overwrites another plan.
 
@@ -73,13 +74,11 @@ Image tags and chart versions under `versions:` are pinned explicitly and checke
 ```bash
 make profiles                 # list the available plans
 make plan PROFILE=local       # show what a plan will do and what is still unfilled
-make cloud PROFILE=local      # deploy the cloud site
-make server PROFILE=local     # set up the private server
 make cluster PROFILE=local    # deploy onto the cluster
-make check                    # verify the deployment
+make check PROFILE=local      # health check of both servers
 ```
 
-`make profiles` and `make plan` work now. The other targets are not implemented yet; each one currently exits with "not implemented yet".
+The two servers are set up **by hand, with scripts run on each server**, following [`docs/runbooks/install.md`](docs/runbooks/install.md): `cloud-site/selfhosted/host/setup.sh` on the cloud server, and the scripts of `private-site/host/` on the private server. The targets `make cloud` and `make server` are not implemented: they exit with "not implemented yet".
 
 ## Security rules
 

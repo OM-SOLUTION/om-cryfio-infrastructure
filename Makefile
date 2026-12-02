@@ -20,10 +20,11 @@ server:
 	@$(NEED_PROFILE)
 	@echo "make server [$(PROFILE)]: not implemented yet" >&2; exit 1
 # Deploys onto k3s with private-site/terraform: shows the plan and asks before applying. State is kept per plan in
-# state/<profile>/. The pinned chart archives must be in build/charts/.
+# state/<profile>/. The pinned chart archives must be in build/charts/; their SHA-256 is checked first.
 cluster:
 	@$(NEED_PROFILE)
 	@$(RESOLVE) $(PROFILE) --quiet
+	@bash scripts/verify-images.sh build/$(PROFILE)/config.yaml --local-only
 	@mkdir -p state/$(PROFILE)
 	@cd private-site/terraform && terraform init -input=false -reconfigure \
 	  -backend-config=path=../../state/$(PROFILE)/private-site.tfstate >/dev/null && \

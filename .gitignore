@@ -10,5 +10,11 @@ state/
 age.key
 *.age
 kubeconfig*
-secrets/*.dec.*
-secrets/*/*.enc.yaml
+
+# Secrets: this repository is public, so nothing under secrets/ is committed except its README, whether
+# encrypted (*.enc.yaml) or decrypted (*.dec.yaml and any other name).
+secrets/*
+!secrets/README.md
+*.dec.yaml
+*.dec.yml
+*.dec.json
