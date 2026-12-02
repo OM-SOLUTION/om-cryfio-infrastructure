@@ -11,24 +11,29 @@ database's generated password. In the backend's Deployment use `envFrom: [{secre
 
 | Variable | Value (local plan) | Use |
 |---|---|---|
-| `DB_URL` | `jdbc:postgresql://cryfio-db-rw.cryfio-data.svc.cluster.local:5432/cryfio` | PostgreSQL (metadata, key envelopes, audit log) |
-| `DB_USER`, `DB_PASSWORD` | user `cryfio`, generated | application login, owner of database `cryfio` |
-| `S3_ENDPOINT` | `http://garage.cryfio-data.svc.cluster.local:3900` | the backend's own S3 calls, inside the cluster |
-| `S3_PUBLIC_ENDPOINT` | `https://s3.cryfio.test` | host to put into **pre-signed URLs** (see 3) |
-| `S3_REGION` | `garage` | signing region (any other value is refused with HTTP 400) |
-| `S3_BUCKET` | `om-cryfio-files` | the only bucket the backend key can use |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Garage key `cryfio-backend` | read and write on the bucket |
-| `JWT_SECRET` | random, from the encrypted secrets | signs the bearer tokens |
+| `SPRING_PROFILES_ACTIVE` | `dev` | the only runnable profile today: email codes appear in the log, test data only |
+| `DB_HOST`, `DB_HOST_PORT`, `DB_NAME` | `cryfio-db-rw.cryfio-data.svc.cluster.local`, `5432`, `cryfio` | PostgreSQL (metadata, key envelopes, audit log) |
+| `DB_USERNAME`, `DB_PASSWORD` | user `cryfio`, generated | application login, owner of database `cryfio` |
+| `REDIS_HOST`, `REDIS_PORT`, `SPRING_DATA_REDIS_PASSWORD` | `redis.cryfio-data.svc.cluster.local`, `6379` | registration tokens, login challenges, sessions |
+| `GARAGE_ENDPOINT` | `http://garage.cryfio-data.svc.cluster.local:3900` | the backend's own S3 calls, inside the cluster |
+| `GARAGE_PRESIGNER_ENDPOINT` | `https://s3.cryfio.test`; `private_site.backend.s3_public_endpoint` overrides it (USB test: `http://localhost:3900`) | host to put into **pre-signed URLs** (see 3) |
+| `GARAGE_REGION` | `garage` | signing region (any other value is refused with HTTP 400) |
+| `GARAGE_BUCKET` | `om-cryfio-files` | the only bucket the backend key can use |
+| `GARAGE_ACCESS_KEY`, `GARAGE_SECRET_KEY` | Garage key `cryfio-backend` | read and write on the bucket |
+| `AUTH_JWT_SECRET` | from the encrypted secrets (Base64URL, 32 bytes) | signs the bearer tokens |
+| `AUTH_FAKE_SALT_SECRET` | from the encrypted secrets | used by the login |
 
 Verified: login to the database with these credentials from a pod of `cryfio-app`; PUT, GET and DELETE of an object with the key.
 The cloud-site bucket is not reachable with this key and the backend never needs it.
 
 ## 2. Where it runs and how it is reached
 
-- Inside the cluster: Deployment `backend` in `cryfio-app`, Service `backend` port **8080**, probes `GET /health` returning 200.
-  Today it is a stub; replace the image in `private-site/charts/cryfio/templates/cryfio-app/backend-deployment.yaml` (images
-  come from a registry that is **not chosen yet**; it will need a pull secret).
-- From outside: `https://api.cryfio.test` through Traefik (certificate from the cluster's own authority). Verified with the stub.
+- Inside the cluster: Deployment `backend` in `cryfio-app`, Service `backend` port **8080**, probes `GET /actuator/health` returning 200.
+  The image is set by `private_site.backend.image` and `tag` in the plan (chart `private-site/charts/backend`); empty means
+  a stub. Images should come from a registry that is **not chosen yet** (it will need a pull secret); until then an image
+  can be imported into k3s by hand and named in the real profile (`profiles/local.yaml`, git-ignored).
+- From outside: `https://api.cryfio.test` through Traefik (certificate from the cluster's own authority). Verified with the
+  real backend on 2026-12-02 (`/actuator/health` UP).
 - The network policy lets `cryfio-app` reach PostgreSQL (5432) and Garage (3900) and lets Traefik reach the backend (8080).
   A **new pod is refused by the database for a few seconds** (up to about 10 s measured) until the network-policy controller learns its
   address, so the backend must retry its first database connection (Hikari does by default; do not exit on the first failure).
@@ -41,8 +46,8 @@ The cloud-site bucket is not reachable with this key and the backend never needs
 ## 3. Object storage and pre-signed URLs (what the app expects)
 
 - **Path-style** addressing (`https://s3.cryfio.test/om-cryfio-files/<key>`), Signature V4, region `garage`, service `s3`.
-- A pre-signed URL is only valid for the host it was signed for. Sign it with `S3_PUBLIC_ENDPOINT` (what the phone can reach), not
-  with `S3_ENDPOINT`. Verified: a PUT and a GET pre-signed for `s3.cryfio.test` worked through Traefik (HTTP 200), and the same URL
+- A pre-signed URL is only valid for the host it was signed for. Sign it with `GARAGE_PRESIGNER_ENDPOINT` (what the phone can reach), not
+  with `GARAGE_ENDPOINT`. Verified: a PUT and a GET pre-signed for `s3.cryfio.test` worked through Traefik (HTTP 200), and the same URL
   with a changed signature was refused (403).
 - Multipart parts of 16 MiB (AR-20): supported by Garage; **not yet tested** through the ingress. Garage has no versioning and
   no server-side encryption (files are already encrypted on the phone), and no lifecycle for abandoned multipart uploads is set

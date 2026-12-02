@@ -1,0 +1,5 @@
+# Overridden by private-site/terraform/backend.tf.
+image: ""          # empty: deploy the stub
+stubImage: ""
+replicas: 1
+envHash: ""

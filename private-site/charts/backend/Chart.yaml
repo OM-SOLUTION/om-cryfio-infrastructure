@@ -1,0 +1,5 @@
+apiVersion: v2
+name: backend
+description: The OM-Cryfio backend (a stub when no image is configured)
+type: application
+version: 0.1.0

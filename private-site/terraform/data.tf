@@ -30,7 +30,7 @@ resource "helm_release" "garage" {
     podSecurityContext = { seccompProfile = { type = "RuntimeDefault" } }
     securityContext    = { allowPrivilegeEscalation = false }
     image              = { repository = local.garage_image[0], tag = local.garage_image[1] }
-    initImage = { repository = local.busybox_image[0], tag = local.busybox_image[1] }
+    initImage          = { repository = local.busybox_image[0], tag = local.busybox_image[1] }
   })]
   depends_on = [kubernetes_namespace_v1.cryfio]
 }

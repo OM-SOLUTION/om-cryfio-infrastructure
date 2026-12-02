@@ -311,11 +311,18 @@ check_https() {
     report warn "api / s3 answers" "private_site.node_ip is not set in the plan"
   else
     # --resolve sends the request to the server's address, so no hosts-file entry is needed.
-    code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$api_host:443:$NODE_IP" "https://$api_host/health" || true)
+    # The real backend answers on /actuator/health, the stub on /health.
+    local path
+    for path in /actuator/health /health; do
+      code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$api_host:443:$NODE_IP" "https://$api_host$path" || true)
+      if [ "$code" = "200" ]; then
+        break
+      fi
+    done
     if [ "$code" = "200" ]; then
-      report ok "backend /health" "https://$api_host answers HTTP 200"
+      report ok "backend health" "https://$api_host$path answers HTTP 200"
     else
-      report problem "backend /health" "https://$api_host answers HTTP $code (expected 200)"
+      report problem "backend health" "https://$api_host answers HTTP $code (expected 200)"
     fi
 
     code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$s3_host:443:$NODE_IP" "https://$s3_host/" || true)
