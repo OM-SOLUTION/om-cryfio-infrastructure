@@ -39,7 +39,7 @@ b() {
 # 1. What the temporary pod runs: copy, compare, report the size
 # -----------------------------------------------------------------------------
 RESTORE_CMD="rclone copy cloud:$CBUCKET/files priv:$PBUCKET --s3-no-check-bucket --transfers 4 --contimeout=10s --low-level-retries=3"
-RESTORE_CMD="$RESTORE_CMD && rclone check cloud:$CBUCKET/files priv:$PBUCKET --one-way 2>&1 | tail -n 3"
+RESTORE_CMD="$RESTORE_CMD && rclone check cloud:$CBUCKET/files priv:$PBUCKET --one-way 2>&1"   # no pipe: a mismatch must fail
 RESTORE_CMD="$RESTORE_CMD && rclone size priv:$PBUCKET"
 
 
