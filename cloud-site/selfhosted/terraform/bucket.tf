@@ -1,2 +1,2 @@
-# Creates the replica bucket on MinIO with the same settings as on AWS:
-# versioning, old versions deleted after 14 days.
+# Not written. The replica bucket is created in Garage by ../host/setup.sh. Unlike the AWS bucket it has no
+# versioning and no expiry of old versions (see ../../contract/bucket-settings.yaml).

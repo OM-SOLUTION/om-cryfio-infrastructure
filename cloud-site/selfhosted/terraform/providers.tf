@@ -1,1 +1,1 @@
-# Connects Terraform to the MinIO server on the self-hosted cloud site.
+# Not written. No provider is configured: Terraform does not connect to the self-hosted cloud server.
