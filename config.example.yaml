@@ -38,8 +38,7 @@ private_site:
 recovery:
   enabled: false                    # true only on a replacement server: the databases are restored from the bucket and the replica sync starts suspended
   archive_suffix: "-r1"             # the restored databases archive under a new name (cryfio-db-r1, ...) so they never mix with the lost server's archive
-object_store:
-  type: minio                       # minio for development; garage in production
+# The private site's object store is Garage in every plan (private-site/terraform/data.tf); it is not a plan setting.
 versions:                           # TODO: pin every image and chart version, then check them with scripts/verify-images.sh
   k3s: "v1.37.2+k3s1"                # stable channel, verified 2026-11-28
   garage_image: "dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013"  # verified 2026-11-28

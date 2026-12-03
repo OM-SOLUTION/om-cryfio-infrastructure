@@ -59,7 +59,6 @@ def main():
     print(f"Private site:    k3s, kubeconfig {cfg['private_site']['kubeconfig']}")
     print(f"Certificates:    {tls_text}")
     print(f"Domain:          {cfg['domain']}   api.{cfg['domain']}  s3.{cfg['domain']}")
-    print(f"Object store:    {cfg['object_store']['type']}")
     print(f"Merged config:   build/{name}/config.yaml")
     print(f"State:           state/{name}/        Secrets: secrets/{name}/")
     print("Steps:           make cloud -> make server -> make cluster -> make check")

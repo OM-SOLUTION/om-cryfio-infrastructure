@@ -47,15 +47,15 @@ JQ_CLUSTERS='
      (((.status.conditions // []) | map(select(.type == "ContinuousArchiving")) | first | .status) // "unknown")]
   | @tsv'
 
-# One line per cluster: namespace, name, state of its newest backup, end time of its newest completed backup.
+# One line per expected database ($expected: "namespace/name ..."), whether or not it has any backup:
+# namespace, name, state of its newest backup, end time of its newest completed backup.
 JQ_BACKUPS='
-  [.items[]
-   | {ns: .metadata.namespace, cluster: .spec.cluster.name, phase: (.status.phase // "unknown"),
-      created: .metadata.creationTimestamp, stopped: (.status.stoppedAt // "")}]
-  | group_by(.ns + "/" + .cluster)
-  | .[]
-  | sort_by(.created) as $b
-  | [$b[0].ns, $b[0].cluster, $b[-1].phase, ([$b[] | select(.phase == "completed")] | .[-1].stopped // "-")]
+  .items as $all
+  | $expected | split(" ")[] | split("/") as [$ns, $name]
+  | [$all[] | select(.metadata.namespace == $ns and .spec.cluster.name == $name)]
+  | sort_by(.metadata.creationTimestamp) as $b
+  | [$ns, $name, ($b[-1].status.phase // "unknown"),
+     ([$b[] | select(.status.phase == "completed")] | .[-1].status.stoppedAt // "-")]
   | @tsv'
 
 # Certificates that are not Ready.
@@ -66,6 +66,9 @@ JQ_CERTS_NOT_READY='
 
 # Names of the alerts firing in Prometheus.
 JQ_FIRING='[.data.alerts[] | select(.state == "firing") | .labels.alertname] | unique | .[]'
+
+# The databases the chart creates (namespace/name): each one must have a completed backup.
+EXPECTED_DATABASES="cryfio-data/cryfio-db cryfio-admin/dolibarr-db"
 
 # How old things may be before they are a problem.
 MAX_BACKUP_AGE_HOURS=36     # a backup is taken every night
@@ -225,7 +228,11 @@ check_databases() {
     esac
   done < <(jq -r "$JQ_CLUSTERS" <<<"$clusters")
 
-  backups=$(kc get backups.postgresql.cnpg.io -A -o json 2>/dev/null || echo '{"items":[]}')
+  if ! backups=$(kc get backups.postgresql.cnpg.io -A -o json 2>/dev/null); then
+    report problem "backups" "the list of backups cannot be read"
+    return 0
+  fi
+
   while IFS=$'\t' read -r ns name newest last_done; do
     if [ "$last_done" = "-" ]; then
       report problem "backup $name" "no completed backup yet"
@@ -239,7 +246,7 @@ check_databases() {
     else
       report ok "backup $name" "last completed backup $age hours ago"
     fi
-  done < <(jq -r "$JQ_BACKUPS" <<<"$backups")
+  done < <(jq -r --arg expected "$EXPECTED_DATABASES" "$JQ_BACKUPS" <<<"$backups")
 }
 
 
