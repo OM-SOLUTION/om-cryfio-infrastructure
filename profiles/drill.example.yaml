@@ -15,5 +15,3 @@ private_site:
 recovery:
   enabled: true
   archive_suffix: "-r1"
-object_store:
-  type: minio

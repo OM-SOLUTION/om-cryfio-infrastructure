@@ -23,7 +23,7 @@ Android app ──HTTPS (api., s3.)──▶ Private site (k3s) ──WireGuard�
   - Traefik ingress with cert-manager.
   - The Spring Boot backend.
   - PostgreSQL through CloudNativePG, with WAL archiving to the cloud bucket.
-  - The object store: Garage in production, MinIO as the development placeholder.
+  - The object store: Garage, installed from its official chart in every plan.
   - Dolibarr with its own PostgreSQL, not exposed publicly.
   - An rclone sync CronJob. The WireGuard tunnel to the cloud site runs on the private-site server itself (`private-site/host/wireguard.sh`), not as a pod.
   - Prometheus, Grafana and Loki.
@@ -46,7 +46,7 @@ The software requirements specification (SRS) and the architecture diagram are t
 | `secrets/` | SOPS-encrypted files, one folder per plan, kept outside git (this repository is public); only the README is committed |
 | `scripts/` | Health check, version and checksum verification, object-store setup, file restore |
 | `docs/runbooks/` | Install, upgrade, restore, secret rotation, self-hosted → AWS migration |
-| `dev/` | Compose stack (PostgreSQL, MinIO, Dolibarr) for developing before the cluster exists |
+| `dev/` | Compose stack (PostgreSQL, Garage, Dolibarr) for developing without the cluster; not written yet |
 | `config.example.yaml` | Defaults shared by every plan |
 | `profiles/` | One file per deployment plan (currently `local`); each overrides only what differs from the defaults |
 
@@ -84,7 +84,7 @@ The two servers are set up **by hand, with scripts run on each server**, followi
 
 - Only TCP 80 and 443 are exposed to the internet. The Kubernetes API (6443) and SSH never are.
 - The cloud bucket has no public access and is reached only through the WireGuard tunnel.
-- No real user data in MinIO.
+- No real user data in the `local` and `drill` plans: they are for test data only.
 
 ## Roadmap
 
