@@ -61,8 +61,8 @@ kubectl -n $NS run restore-files --rm -i --restart=Never --quiet --pod-running-t
   --env="RCLONE_CONFIG_PRIV_ENDPOINT=http://garage.cryfio-data.svc.cluster.local:3900" \
   --env="RCLONE_CONFIG_PRIV_REGION=garage" \
   --env="RCLONE_CONFIG_PRIV_FORCE_PATH_STYLE=true" \
-  --env="RCLONE_CONFIG_PRIV_ACCESS_KEY_ID=$(b cryfio-app backend-env S3_ACCESS_KEY)" \
-  --env="RCLONE_CONFIG_PRIV_SECRET_ACCESS_KEY=$(b cryfio-app backend-env S3_SECRET_KEY)" \
+  --env="RCLONE_CONFIG_PRIV_ACCESS_KEY_ID=$(b cryfio-app backend-env GARAGE_ACCESS_KEY)" \
+  --env="RCLONE_CONFIG_PRIV_SECRET_ACCESS_KEY=$(b cryfio-app backend-env GARAGE_SECRET_KEY)" \
   --command -- sh -c "$RESTORE_CMD" \
   < /dev/null 2>&1 \
   | grep -v Warning
