@@ -1,0 +1,24 @@
+# Placeholder for the job that removes uploads that were started but never committed (AR-20), so unfinished files
+# do not fill the object store. It only logs "not implemented" until the backend delivers the real logic.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orphan-uploads
+  namespace: cryfio-app
+spec:
+  schedule: "45 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: placeholder
+              image: {{ .Values.images.busybox | quote }}
+              command: ["sh", "-c", "echo 'orphan-uploads: not implemented yet'"]
+              resources:
+                limits: {memory: 32Mi, cpu: 50m}

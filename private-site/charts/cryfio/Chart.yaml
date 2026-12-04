@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cryfio
+description: OM-Cryfio private-site workloads specific to the project (third-party software uses its own chart)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,51 @@
+# Public entry points through Traefik, with a certificate from cryfio-issuer: api.<domain> goes to the backend
+# (a stub for now), s3.<domain> to the object store (Garage). Dolibarr is deliberately not exposed (AD-08).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: s3
+  namespace: cryfio-data
+  annotations:
+    cert-manager.io/cluster-issuer: cryfio-issuer
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - {{ .Values.hosts.s3 }}.{{ .Values.domain }}
+      secretName: s3-tls
+  rules:
+    - host: {{ .Values.hosts.s3 }}.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: garage
+                port:
+                  number: 3900
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  namespace: cryfio-app
+  annotations:
+    cert-manager.io/cluster-issuer: cryfio-issuer
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - {{ .Values.hosts.api }}.{{ .Values.domain }}
+      secretName: api-tls
+  rules:
+    - host: {{ .Values.hosts.api }}.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080

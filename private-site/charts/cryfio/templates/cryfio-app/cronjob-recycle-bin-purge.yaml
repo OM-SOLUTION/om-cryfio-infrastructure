@@ -1,0 +1,24 @@
+# Placeholder for the job that permanently deletes files left in the Recycle Bin longer than the retention period
+# (7 days, RB-05). It only logs "not implemented" until the backend delivers the real logic.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: recycle-bin-purge
+  namespace: cryfio-app
+spec:
+  schedule: "15 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: placeholder
+              image: {{ .Values.images.busybox | quote }}
+              command: ["sh", "-c", "echo 'recycle-bin-purge: not implemented yet'"]
+              resources:
+                limits: {memory: 32Mi, cpu: 50m}

@@ -1,0 +1,18 @@
+# Plan "drill": a replacement private-site server, built from nothing and restored from the cloud bucket, to rehearse
+# losing the server. Same network and domain as plan "local"; the databases are restored instead of created, and the
+# replica sync stays suspended. It reuses the secrets of plan "local" (copy secrets/local to secrets/drill).
+profile: drill
+domain: cryfio.test
+tls:
+  mode: selfsigned
+cloud:
+  provider: selfhosted
+  wireguard:
+    server_endpoint: "192.168.1.44"
+private_site:
+  kubeconfig: ~/.kube/cryfio-drill.yaml
+  node_ip: 192.168.56.11
+recovery:
+  enabled: true                      # stays true for as long as the restored server lives
+  archive_suffix: "-r1"              # must not be in use in the bucket yet
+  resume_sync: false                 # in a rehearsal, leave false while the original server is in use

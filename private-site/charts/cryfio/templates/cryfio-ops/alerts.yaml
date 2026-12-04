@@ -1,0 +1,51 @@
+# Alerts (AR-19, NF-07): a failed job, a stale or missing replica sync, PostgreSQL archiving or a backup failing,
+# certificates close to expiry, and low disk space. Prometheus picks them up from the monitoring namespace; they show
+# in Prometheus and Grafana (no notification channel is configured yet).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cryfio
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: om-cryfio
+spec:
+  groups:
+    - name: cryfio
+      rules:
+        - alert: CryfioJobFailed
+          expr: kube_job_status_failed{namespace=~"cryfio-.*"} > 0
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "Job {{ "{{ $labels.job_name }}" }} in {{ "{{ $labels.namespace }}" }} failed"
+        - alert: CryfioSyncStale
+          expr: (time() - max(kube_cronjob_status_last_successful_time{namespace="cryfio-ops",cronjob="s3-sync"}) > 7200) or absent(kube_cronjob_status_last_successful_time{namespace="cryfio-ops",cronjob="s3-sync"})
+          for: 10m
+          labels: {severity: critical}
+          annotations:
+            summary: "The replica sync to the cloud bucket has not succeeded for over 2 hours"
+        - alert: CryfioArchivingFailing
+          expr: increase(cnpg_pg_stat_archiver_failed_count[15m]) > 0
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "PostgreSQL WAL archiving is failing on {{ "{{ $labels.pod }}" }}"
+        # CloudNativePG does not fill cnpg_collector_last_available_backup_timestamp for plugin-based backups (it stays
+        # 0), so a "backup too old" rule is not possible with these metrics; a failed backup is reported instead.
+        - alert: CryfioBackupFailed
+          expr: cnpg_collector_last_failed_backup_timestamp > time() - 7200
+          labels: {severity: warning}
+          annotations:
+            summary: "A PostgreSQL backup failed in the last 2 hours ({{ "{{ $labels.pod }}" }})"
+        - alert: CryfioCertificateExpiring
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "Certificate {{ "{{ $labels.name }}" }} expires in less than 14 days"
+        - alert: CryfioDiskSpaceLow
+          expr: node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.2
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "Less than 20% free disk space on {{ "{{ $labels.instance }}" }}"

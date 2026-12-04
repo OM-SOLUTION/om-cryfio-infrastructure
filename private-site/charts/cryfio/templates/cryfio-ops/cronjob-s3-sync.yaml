@@ -1,0 +1,82 @@
+# Copies the encrypted files from the private site's object store (bucket om-cryfio-files) to the cloud bucket
+# (folder files/) with rclone, every 30 minutes (AR-08). It reads with a dedicated READ-ONLY key. It stops if a run
+# would delete more files than the limit, to protect the replica (AR-09). Memory use is bounded by the transfers,
+# upload concurrency and chunk size settings (rclone's formula: transfers x concurrency x chunk size). The retry
+# settings are tight on purpose: with rclone's defaults an unreachable cloud site takes many minutes to give up,
+# which would delay the "job failed" alert; now a dead tunnel fails the run in a few minutes.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: s3-sync
+  namespace: cryfio-ops
+spec:
+  schedule: "*/30 * * * *"
+  # On a replacement server the store is empty until the files are restored: syncing then would delete the replica.
+  suspend: {{ and .Values.recovery.enabled (not .Values.recovery.resumeSync) }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0           # the next scheduled run is the retry
+      activeDeadlineSeconds: 1500
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: tmp
+              emptyDir: {}
+          containers:
+            - name: rclone
+              image: {{ .Values.images.rclone | quote }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              args:
+                - sync
+                - "private:om-cryfio-files"
+                - "cloud:{{ .Values.s3.bucket }}/files"
+                - "--max-delete"
+                - {{ .Values.sync.maxDelete | quote }}
+                - "--transfers=4"
+                - "--s3-upload-concurrency=4"
+                - "--s3-chunk-size=16Mi"
+                - "--contimeout=10s"
+                - "--low-level-retries=3"
+                - "--retries=1"
+                - "--stats=0"
+                - "-v"
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: RCLONE_CONFIG_PRIVATE_TYPE, value: s3}
+                - {name: RCLONE_CONFIG_PRIVATE_PROVIDER, value: Other}
+                - {name: RCLONE_CONFIG_PRIVATE_ENDPOINT, value: "http://garage.cryfio-data.svc:3900"}
+                - {name: RCLONE_CONFIG_PRIVATE_REGION, value: garage}
+                - {name: RCLONE_CONFIG_PRIVATE_FORCE_PATH_STYLE, value: "true"}
+                - name: RCLONE_CONFIG_PRIVATE_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: private-s3, key: ACCESS_KEY_ID}}
+                - name: RCLONE_CONFIG_PRIVATE_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: private-s3, key: ACCESS_SECRET_KEY}}
+                - {name: RCLONE_CONFIG_CLOUD_TYPE, value: s3}
+                - {name: RCLONE_CONFIG_CLOUD_PROVIDER, value: Other}
+                - {name: RCLONE_CONFIG_CLOUD_ENDPOINT, value: {{ .Values.s3.endpointUrl | quote }}}
+                - {name: RCLONE_CONFIG_CLOUD_REGION, value: {{ .Values.s3.region | quote }}}
+                - {name: RCLONE_CONFIG_CLOUD_FORCE_PATH_STYLE, value: "true"}
+                - name: RCLONE_CONFIG_CLOUD_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: cloud-s3, key: ACCESS_KEY_ID}}
+                - name: RCLONE_CONFIG_CLOUD_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: cloud-s3, key: ACCESS_SECRET_KEY}}
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 512Mi, cpu: "1"}

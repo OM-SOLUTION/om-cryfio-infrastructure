@@ -1,0 +1,17 @@
+# Settings the replica bucket must have, whichever provider hosts it. Both cloud-site versions apply these;
+# where the self-hosted store cannot, the difference is listed below.
+bucket:
+  name_from: cloud.bucket.name        # in config.example.yaml / the plan's profile
+  versioning: true
+  noncurrent_expiry_days: 14          # AR-09 (proposed value)
+  public_access: none                 # AR-12
+  encryption_at_rest: required        # AR-12
+  addressing: path-style
+  access: one key, limited to this bucket (AR-22)
+
+# Self-hosted version (Garage, decided 2026-11-28 because MinIO is no longer published):
+differences:
+  selfhosted_garage:
+    - "No versioning and no non-current expiry: Garage does not support them, so the 14-day undo window exists only on AWS."
+    - "No server-side encryption: Garage does not implement it; the objects are already encrypted on the phone."
+    - "The S3 API has no TLS of its own; it listens only on the WireGuard address, inside the encrypted tunnel."

@@ -1,0 +1,20 @@
+# Files that must never be committed: real profiles, merged configs, Terraform state, keys and decrypted secrets.
+profiles/*.yaml
+!profiles/*.example.yaml
+build/
+state/
+*.tfstate
+*.tfstate.*
+.terraform/
+*.auto.tfvars
+age.key
+*.age
+kubeconfig*
+
+# Secrets: this repository is public, so nothing under secrets/ is committed except its README, whether
+# encrypted (*.enc.yaml) or decrypted (*.dec.yaml and any other name).
+secrets/*
+!secrets/README.md
+*.dec.yaml
+*.dec.yml
+*.dec.json

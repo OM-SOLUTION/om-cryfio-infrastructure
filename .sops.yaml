@@ -1,0 +1,6 @@
+# Tells SOPS how to encrypt secrets: every secrets/*.enc.yaml file is encrypted with the age key below.
+# Public key of the operator's age key (created 2026-11-28). Its private half lives only on the operator
+# workstation (WSL ~/.config/sops/age/keys.txt) and in the operator's own backup.
+creation_rules:
+  - path_regex: secrets/.*\.enc\.yaml$
+    age: "age10afzwc6h0nehr7cwa9fs4dg8992mhe88l5r02pjfrpzt6kg9xdyqc2w0gl"

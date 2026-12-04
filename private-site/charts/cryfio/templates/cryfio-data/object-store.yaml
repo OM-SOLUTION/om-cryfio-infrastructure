@@ -1,0 +1,2 @@
+# The object store holding the encrypted files is Garage, installed from its official chart by
+# private-site/terraform/data.tf. This file renders nothing.

@@ -1,0 +1,61 @@
+# Default configuration shared by every plan. Put what differs for a plan in profiles/<name>.yaml.
+# 'make plan PROFILE=<name>' merges the two into build/<name>/config.yaml, which Terraform and the
+# Helm chart read, and lists every CHANGEME and TODO still to fill in before the first deploy.
+project: om-cryfio
+domain: example.com                 # CHANGEME: the project's domain name
+hosts:
+  api: api                          # api.<domain> leads to the backend
+  s3: s3                            # s3.<domain> leads to the object store
+acme:
+  email: you@example.com            # CHANGEME: Let's Encrypt sends certificate notices here
+  environment: staging              # staging while testing, production once it works
+cloud:
+  provider: selfhosted              # which cloud site to use: selfhosted, aws or s3compatible
+  wireguard:
+    tunnel_cidr: 10.99.0.0/29       # private addresses used inside the tunnel (example value)
+    port: 51820                     # UDP port the WireGuard server listens on
+    server_endpoint: ""             # TODO: public address of the cloud server
+  bucket:
+    name: om-cryfio-replica         # must be unique across all of AWS if AWS is used
+    versioning: true                # keep older versions of each file
+    noncurrent_expiry_days: 14      # delete old versions after this many days (proposed value)
+  aws:
+    region: eu-west-3               # AWS region, Paris (proposed)
+    instance_type: ""               # TODO: t4g.nano (ARM, as in the SRS) or t3.nano (x86)
+    budget_usd: 0                   # TODO: monthly spending limit that triggers an alert
+    budget_email: ""                # TODO: who receives the budget alert
+private_site:
+  kubeconfig: ~/.kube/cryfio.yaml   # credentials file used to reach the cluster
+  storage_class: local-path         # k3s's built-in storage on the server's disk
+  backend:
+    image: ""                       # TODO: backend image, once it is published
+    tag: ""
+    replicas: 1                     # number of backend copies (not set by the SRS yet)
+  monitoring:
+    enabled: true                   # Prometheus and Grafana
+    loki_enabled: false             # log collection, off until decided
+recovery:                           # a replacement server keeps its recovery plan for as long as it lives (docs/runbooks/restore.md)
+  enabled: false                    # true only on a replacement server: the databases are restored from the bucket and the replica sync starts suspended
+  source_suffix: ""                 # archive restored from: empty for the first server's (cryfio-db), else the lost server's archive_suffix
+  archive_suffix: "-r1"             # the restored databases archive under a new name (cryfio-db-r1, ...) so they never mix with the lost server's archive
+  resume_sync: false                # true once the files are restored and checked: the replica sync runs again
+# The private site's object store is Garage in every plan (private-site/terraform/data.tf); it is not a plan setting.
+versions:                           # TODO: pin every image and chart version, then check them with scripts/verify-images.sh
+  k3s: "v1.37.2+k3s1"                # stable channel, verified 2026-11-28
+  garage_image: "dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013"  # verified 2026-11-28
+  cert_manager_chart: "v1.21.3"      # charts.jetstack.io, verified 2026-11-28
+  cloudnative_pg_chart: "0.29.2"     # cloudnative-pg.github.io/charts (operator 1.30.2), verified 2026-11-28
+  plugin_barman_cloud_chart: "0.9.0" # PostgreSQL backups to S3 (plugin v0.16.0), cloudnative-pg.github.io/charts, verified 2026-11-28
+  garage_chart: "0.10.7"             # garagehq.deuxfleurs.fr/_helm (Garage v2.6.0), verified 2026-11-28
+  garage_chart_image: "dxflrs/amd64_garage:v2.6.0@sha256:353a3f29291482faa51ef34de76508e0df448d37842eeeef5f0b69a5f9274eb3"  # the image the Garage chart pulls, verified 2026-11-28
+  postgres_image: "ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:c8caac9817d2b5e5e66297a3ccf86d9fcbd68f097aa6cc00161d83f9635e88cc"  # verified 2026-11-28
+  dolibarr_image: "dolibarr/dolibarr:24.0.4@sha256:4224c5930f71b74685116772cccbc07beacf8f7a29556384fd7464836fe9ea03"  # verified 2026-11-28
+  busybox_image: "busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"  # verified 2026-11-28
+  rclone_image: "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"  # verified 2026-11-28
+  kube_prometheus_stack_chart: "94.2.0"  # prometheus-community chart (app v0.95.2), verified 2026-11-28
+chart_sha256:                       # SHA-256 of each chart archive: equals the digest in its official index; checked by scripts/verify-images.sh
+  cert_manager_chart: "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
+  cloudnative_pg_chart: "9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
+  plugin_barman_cloud_chart: "7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd"
+  garage_chart: "47bea87da62980dc53768e903df3c49c771d4cb416cce15169431ac0f9428347"
+  kube_prometheus_stack_chart: "5717fa4bc926902b60353bbf162201cb040f627ce7dd7286de6596327ad5301b"

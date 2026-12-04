@@ -1,0 +1,15 @@
+# Internal address of Dolibarr (port 80 inside the cluster). It is deliberately not exposed publicly (AD-08): no
+# ingress, and the namespace only accepts traffic from its own pods. Administrators reach it with
+# `kubectl port-forward` (see scripts/install-dolibarr.sh); the backend will reach it over the internal admin API.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dolibarr
+  namespace: cryfio-admin
+spec:
+  selector:
+    app.kubernetes.io/name: dolibarr
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
