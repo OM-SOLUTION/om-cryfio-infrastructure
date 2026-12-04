@@ -67,7 +67,7 @@ JQ_CERTS_NOT_READY='
 # Names of the alerts firing in Prometheus.
 JQ_FIRING='[.data.alerts[] | select(.state == "firing") | .labels.alertname] | unique | .[]'
 
-# The databases the chart creates (namespace/name): each one must have a completed backup.
+# The databases the chart creates (namespace/name): each one must exist and have a completed backup.
 EXPECTED_DATABASES="cryfio-data/cryfio-db cryfio-admin/dolibarr-db"
 
 # How old things may be before they are a problem.
@@ -199,12 +199,12 @@ check_cluster() {
 # -----------------------------------------------------------------------------
 # 3. PostgreSQL: clusters, WAL archiving, nightly backups
 # -----------------------------------------------------------------------------
-check_databases() {
-  section "PostgreSQL"
-  local clusters backups ns name state ready want archiving newest last_done age
+# Each cluster: healthy and archiving. Every expected database must be among them.
+check_database_clusters() {
+  local clusters ns name state ready want archiving db
 
   if ! clusters=$(kc get clusters.postgresql.cnpg.io -A -o json 2>/dev/null); then
-    report warn "PostgreSQL clusters" "cannot be read (is the CloudNativePG operator installed?)"
+    report problem "PostgreSQL clusters" "cannot be read (is the CloudNativePG operator installed?)"
     return 0
   fi
 
@@ -228,6 +228,19 @@ check_databases() {
     esac
   done < <(jq -r "$JQ_CLUSTERS" <<<"$clusters")
 
+  for db in $EXPECTED_DATABASES; do
+    if ! jq -e --arg db "$db" 'any(.items[]; "\(.metadata.namespace)/\(.metadata.name)" == $db)' \
+          <<<"$clusters" >/dev/null; then
+      report problem "database ${db#*/}" "no such PostgreSQL cluster in ${db%/*}"
+    fi
+  done
+}
+
+
+# Each expected database has a recent completed backup. Read on its own, so it runs even if the clusters cannot be read.
+check_backups() {
+  local backups ns name newest last_done age
+
   if ! backups=$(kc get backups.postgresql.cnpg.io -A -o json 2>/dev/null); then
     report problem "backups" "the list of backups cannot be read"
     return 0
@@ -247,6 +260,13 @@ check_databases() {
       report ok "backup $name" "last completed backup $age hours ago"
     fi
   done < <(jq -r --arg expected "$EXPECTED_DATABASES" "$JQ_BACKUPS" <<<"$backups")
+}
+
+
+check_databases() {
+  section "PostgreSQL"
+  check_database_clusters
+  check_backups
 }
 
 

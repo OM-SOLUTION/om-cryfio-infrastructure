@@ -35,9 +35,11 @@ private_site:
   monitoring:
     enabled: true                   # Prometheus and Grafana
     loki_enabled: false             # log collection, off until decided
-recovery:
+recovery:                           # a replacement server keeps its recovery plan for as long as it lives (docs/runbooks/restore.md)
   enabled: false                    # true only on a replacement server: the databases are restored from the bucket and the replica sync starts suspended
+  source_suffix: ""                 # archive restored from: empty for the first server's (cryfio-db), else the lost server's archive_suffix
   archive_suffix: "-r1"             # the restored databases archive under a new name (cryfio-db-r1, ...) so they never mix with the lost server's archive
+  resume_sync: false                # true once the files are restored and checked: the replica sync runs again
 # The private site's object store is Garage in every plan (private-site/terraform/data.tf); it is not a plan setting.
 versions:                           # TODO: pin every image and chart version, then check them with scripts/verify-images.sh
   k3s: "v1.37.2+k3s1"                # stable channel, verified 2026-11-28

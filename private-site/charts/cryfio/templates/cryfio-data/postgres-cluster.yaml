@@ -59,6 +59,9 @@ spec:
     parameters:
       shared_buffers: 256MB
 {{- if .Values.recovery.enabled }}
+{{- if eq .Values.recovery.sourceSuffix .Values.recovery.archiveSuffix }}
+{{- fail "recovery.archive_suffix must differ from recovery.source_suffix: a restored database must not write into the archive it is restored from" }}
+{{- end }}
   bootstrap:
     recovery:
       source: origin
@@ -70,7 +73,7 @@ spec:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: cryfio-replica
-          serverName: cryfio-db
+          serverName: cryfio-db{{ .Values.recovery.sourceSuffix }}
 {{- else }}
   bootstrap:
     initdb:

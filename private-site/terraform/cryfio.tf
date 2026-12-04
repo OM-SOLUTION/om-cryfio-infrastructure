@@ -25,7 +25,9 @@ resource "helm_release" "cryfio" {
     hosts         = local.cfg.hosts
     recovery = {
       enabled       = local.cfg.recovery.enabled
+      sourceSuffix  = local.cfg.recovery.source_suffix
       archiveSuffix = local.cfg.recovery.archive_suffix
+      resumeSync    = local.cfg.recovery.resume_sync
     }
     images = {
       postgres = local.cfg.versions.postgres_image

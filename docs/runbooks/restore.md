@@ -31,6 +31,7 @@ spec:
       plugin:
         name: barman-cloud.cloudnative-pg.io
         parameters: {barmanObjectName: cryfio-replica, serverName: cryfio-db}   # dolibarr-db: dolibarr-replica / dolibarr-db
+        # on a server that was itself restored, serverName ends with its recovery.archive_suffix (section 3)
 ```
 
 A recovered cluster does not archive until `spec.plugins` is added back. Check: `kubectl -n <namespace> get cluster restored`
@@ -50,12 +51,18 @@ With the sync paused, run `scripts/restore-files.sh` (needs `RCLONE_IMAGE` and `
 sides. Measured: 3 objects, 7 MiB, about 5 seconds; checksums read back through `https://s3.<domain>` matched. Resume the sync
 only when the private store is complete, otherwise the sync would delete what is missing from the bucket.
 
-## 3. Lose the whole private-site server (drilled, 2026-11-28)
+## 3. Lose the whole private-site server (restore drilled, 2026-11-28; resuming the sync not drilled)
 
-The replacement is a **recovery plan**: a profile with `recovery.enabled: true` (see `profiles/drill.example.yaml`). In that mode
-the chart restores both databases from the bucket instead of creating them empty, archives them under a new name
-(`cryfio-db-r1`, so they never mix with the lost server's archive) and starts the replica sync **suspended** (an empty store
-would otherwise wipe the replica).
+The replacement is a **recovery plan**: a profile with `recovery.enabled: true` (copy `profiles/drill.example.yaml` to
+`profiles/<recovery plan>.yaml`). In that mode the chart restores both databases from the bucket instead of creating them
+empty, archives them under new names (`cryfio-db-r1` and `dolibarr-db-r1`, so they never mix with the lost server's
+archive) and starts the replica sync **suspended** (an empty store would otherwise wipe the replica).
+
+**The new server keeps its recovery plan for as long as it lives.** Its Terraform state is `state/<recovery plan>/` and the
+plan names the archives it writes to. Do not run `make cluster` against it with the lost server's plan (that plan's state
+does not describe this server), and do not set `recovery.enabled` back to `false` (the databases would archive under the
+lost server's names again). `profiles/<recovery plan>.yaml`, `secrets/<recovery plan>/` and `state/<recovery plan>/` are
+not in git: keep a copy of them with the backup of the age key.
 
 1. Build the server: `install.md` steps 2 and 3 (host scripts: `hardening.sh`, `wireguard.sh` with a new key and a free tunnel
    address, `install-k3s.sh`). The age private key is not in the repository: it must come from the operator's own backup.
@@ -63,10 +70,21 @@ would otherwise wipe the replica).
    permanent with `PEER_PUBLIC_KEY=... PEER_ADDRESS=... bash setup.sh`. `setup.sh` keeps only that peer: the lost server's key is
    revoked at once (during a rehearsal with the original server still in use, use only the `wg set` command). Needs a person with sudo
    on the cloud site.
-3. Copy `secrets/<plan>` for the new plan, then `make cluster PROFILE=<recovery plan>`.
-4. `scripts/init-garage.sh <plan>` (bucket and keys), then `scripts/restore-files.sh` (section 2).
-5. Check the data, then switch to the normal plan (`recovery.enabled: false`) so the sync runs again, after the new archive has
-   its first base backup.
+3. Copy `secrets/<lost server's plan>` to `secrets/<recovery plan>`, then `make cluster PROFILE=<recovery plan>`.
+4. `scripts/init-garage.sh <recovery plan>` (bucket and keys), then `scripts/restore-files.sh` (section 2).
+5. Check the data and run `make check PROFILE=<recovery plan>`. Both databases need a completed backup (the first base
+   backup of the new archive; if one is missing, create a `Backup` resource, method `plugin`). The replica sync is reported
+   as suspended.
+6. Resume the sync (**not drilled**), only when the lost server is off for good, `restore-files.sh` has finished without an
+   error and step 5 shows both backups: set `recovery.resume_sync: true` in `profiles/<recovery plan>.yaml`, run
+   `make cluster PROFILE=<recovery plan>` (the plan Terraform shows should change only the `cryfio` release), and run
+   `make check` again after the next sync, at most 30 minutes later.
+
+In a **rehearsal** while the original server is in use, stop after step 5: a second server that syncs would overwrite the
+replica with its own store.
+
+**If the replacement server is lost too** (not drilled): make a new recovery plan with `recovery.source_suffix` set to the
+lost server's `archive_suffix` (`-r1`) and a new `archive_suffix` that the bucket does not hold yet (`-r2`).
 
 **Measured (local plan, 2026-11-28, one run):**
 

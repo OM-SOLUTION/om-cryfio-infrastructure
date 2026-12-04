@@ -51,7 +51,7 @@ def main():
     todo = [k for k, v in flatten(cfg)
             if not any(k.startswith(s) for s in skip)
             and (v in ("", None) or (isinstance(v, str) and any(t in v for t in placeholders)))
-            and k not in ("private_site.backend.image", "private_site.backend.tag")]
+            and k not in ("private_site.backend.image", "private_site.backend.tag", "recovery.source_suffix")]
     tls = cfg["tls"]["mode"]
     tls_text = f"{tls} ({cfg['acme']['environment']})" if tls == "letsencrypt" else f"{tls} (cert-manager local CA)"
     print(f"Plan:            {name}  (from {src})")

@@ -23,7 +23,9 @@ images:                       # pinned by digest in config.example.yaml (version
 redisAuthHash: ""             # fingerprint of the Redis password (set by Terraform): a change restarts Redis
 recovery:                     # replacement server: restore the databases from the bucket, keep the sync suspended
   enabled: false
-  archiveSuffix: "-r1"
+  sourceSuffix: ""            # archive restored from: cryfio-db<sourceSuffix>, dolibarr-db<sourceSuffix>
+  archiveSuffix: "-r1"        # archive written to afterwards; must differ from sourceSuffix
+  resumeSync: false           # true once the files are restored: the replica sync runs again
 sync:
   maxDelete: 50              # the replica sync stops if a run would delete more files than this (AR-09)
 s3:                           # the cloud-site bucket (from the cloud contract; the access key is a Secret)
