@@ -11,7 +11,8 @@ metadata:
   namespace: cryfio-ops
 spec:
   schedule: "*/30 * * * *"
-  suspend: {{ .Values.recovery.enabled }}   # on a replacement server the store is empty until the files are restored: syncing now would delete the replica
+  # On a replacement server the store is empty until the files are restored: syncing then would delete the replica.
+  suspend: {{ and .Values.recovery.enabled (not .Values.recovery.resumeSync) }}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

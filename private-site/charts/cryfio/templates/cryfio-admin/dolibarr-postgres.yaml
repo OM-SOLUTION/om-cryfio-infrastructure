@@ -64,7 +64,7 @@ spec:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: dolibarr-replica
-          serverName: dolibarr-db
+          serverName: dolibarr-db{{ .Values.recovery.sourceSuffix }}
 {{- else }}
   bootstrap:
     initdb:

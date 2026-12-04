@@ -13,5 +13,6 @@ private_site:
   kubeconfig: ~/.kube/cryfio-drill.yaml
   node_ip: 192.168.56.11
 recovery:
-  enabled: true
-  archive_suffix: "-r1"
+  enabled: true                      # stays true for as long as the restored server lives
+  archive_suffix: "-r1"              # must not be in use in the bucket yet
+  resume_sync: false                 # in a rehearsal, leave false while the original server is in use
