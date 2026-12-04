@@ -77,8 +77,9 @@ not in git: keep a copy of them with the backup of the age key.
    as suspended.
 6. Resume the sync (**not drilled**), only when the lost server is off for good, `restore-files.sh` has finished without an
    error and step 5 shows both backups: set `recovery.resume_sync: true` in `profiles/<recovery plan>.yaml`, run
-   `make cluster PROFILE=<recovery plan>` (the plan Terraform shows should change only the `cryfio` release), and run
-   `make check` again after the next sync, at most 30 minutes later.
+   `make cluster PROFILE=<recovery plan>` (Terraform should add and destroy nothing; besides the `cryfio` release it
+   lists the backend objects that use the database password, which it reads again), and run `make check` again after
+   the next sync, at most 30 minutes later.
 
 In a **rehearsal** while the original server is in use, stop after step 5: a second server that syncs would overwrite the
 replica with its own store.
