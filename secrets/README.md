@@ -12,7 +12,9 @@ Create the two files of a plan with `sops` (the public key is in `.sops.yaml`), 
 |---|---|
 | `dolibarr_admin_password` | first administrator of Dolibarr |
 | `grafana_admin_password` | Grafana administrator |
-| `jwt_secret` | signs the backend's bearer tokens |
+| `jwt_secret` | signs the backend's bearer tokens: Base64URL of exactly 32 bytes |
+| `auth_fake_salt_secret` | any long random string, used by the backend's login |
+| `redis_password` | password of the backend's Redis |
 | `garage_backend_access_key`, `garage_backend_secret_key` | the backend's key on the file store (read and write); Garage key ids look like `GK` + 24 hex characters, secrets are 64 hex characters |
 | `sync_access_key`, `sync_secret_key` | the replica sync's key on the file store (read only) |
 

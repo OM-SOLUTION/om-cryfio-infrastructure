@@ -12,6 +12,29 @@ data "external" "app_secrets" {
 locals {
   contract = jsondecode(data.external.cloud_contract.result.json)
   app      = jsondecode(data.external.app_secrets.result.json)
+
+  # Where phones reach the object store: through Traefik, unless the plan overrides it (USB test: localhost).
+  s3_public_endpoint = try(local.cfg.private_site.backend.s3_public_endpoint, "") != "" ? local.cfg.private_site.backend.s3_public_endpoint : "https://${local.cfg.hosts.s3}.${local.cfg.domain}"
+
+  backend_env = {
+    SPRING_PROFILES_ACTIVE     = "dev" # the only runnable profile of the backend today: test data only
+    DB_HOST                    = "cryfio-db-rw.cryfio-data.svc.cluster.local"
+    DB_HOST_PORT               = "5432"
+    DB_NAME                    = "cryfio"
+    DB_USERNAME                = data.kubernetes_secret_v1.db_app.data["username"]
+    DB_PASSWORD                = data.kubernetes_secret_v1.db_app.data["password"]
+    REDIS_HOST                 = "redis.cryfio-data.svc.cluster.local"
+    REDIS_PORT                 = "6379"
+    SPRING_DATA_REDIS_PASSWORD = local.app.redis_password
+    GARAGE_ENDPOINT            = "http://garage.cryfio-data.svc.cluster.local:3900"
+    GARAGE_PRESIGNER_ENDPOINT  = local.s3_public_endpoint
+    GARAGE_REGION              = "garage"
+    GARAGE_BUCKET              = "om-cryfio-files"
+    GARAGE_ACCESS_KEY          = local.app.garage_backend_access_key
+    GARAGE_SECRET_KEY          = local.app.garage_backend_secret_key
+    AUTH_FAKE_SALT_SECRET      = local.app.auth_fake_salt_secret
+    AUTH_JWT_SECRET            = local.app.jwt_secret
+  }
 }
 
 # The access key of the cloud-site bucket: used by the PostgreSQL backups (cryfio-data, cryfio-admin) and the
@@ -42,9 +65,9 @@ resource "kubernetes_secret_v1" "private_s3" {
   depends_on = [kubernetes_namespace_v1.cryfio]
 }
 
-# Everything the backend receives as environment variables (see docs/backend-handover.md). The database password
-# is the one CloudNativePG generated for the application user; it is copied here because a pod can only read
-# Secrets of its own namespace.
+# Everything the backend receives as environment variables, under the names its code reads (see
+# docs/backend-handover.md). The database password is the one CloudNativePG generated for the application user; it
+# is copied here because a pod can only read Secrets of its own namespace.
 data "kubernetes_secret_v1" "db_app" {
   metadata {
     name      = "cryfio-db-app"
@@ -58,17 +81,18 @@ resource "kubernetes_secret_v1" "backend_env" {
     name      = "backend-env"
     namespace = "cryfio-app"
   }
+  data       = local.backend_env
+  depends_on = [kubernetes_namespace_v1.cryfio]
+}
+
+# The password of the backend's Redis, in the namespace where Redis runs.
+resource "kubernetes_secret_v1" "redis_auth" {
+  metadata {
+    name      = "redis-auth"
+    namespace = "cryfio-data"
+  }
   data = {
-    DB_URL            = "jdbc:postgresql://cryfio-db-rw.cryfio-data.svc.cluster.local:5432/cryfio"
-    DB_USER           = data.kubernetes_secret_v1.db_app.data["username"]
-    DB_PASSWORD       = data.kubernetes_secret_v1.db_app.data["password"]
-    S3_ENDPOINT       = "http://garage.cryfio-data.svc.cluster.local:3900"
-    S3_PUBLIC_ENDPOINT = "https://${local.cfg.hosts.s3}.${local.cfg.domain}"
-    S3_REGION         = "garage"
-    S3_BUCKET         = "om-cryfio-files"
-    S3_ACCESS_KEY     = local.app.garage_backend_access_key
-    S3_SECRET_KEY     = local.app.garage_backend_secret_key
-    JWT_SECRET        = local.app.jwt_secret
+    REDIS_PASSWORD = local.app.redis_password
   }
   depends_on = [kubernetes_namespace_v1.cryfio]
 }

@@ -19,6 +19,8 @@ images:                       # pinned by digest in config.example.yaml (version
   dolibarr: ""
   rclone: ""
   busybox: ""
+  redis: ""
+redisAuthHash: ""             # fingerprint of the Redis password (set by Terraform): a change restarts Redis
 recovery:                     # replacement server: restore the databases from the bucket, keep the sync suspended
   enabled: false
   sourceSuffix: ""            # archive restored from: cryfio-db<sourceSuffix>, dolibarr-db<sourceSuffix>

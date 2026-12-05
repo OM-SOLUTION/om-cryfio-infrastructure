@@ -31,6 +31,7 @@ private_site:
     image: ""                       # TODO: backend image, once it is published
     tag: ""
     replicas: 1                     # number of backend copies (not set by the SRS yet)
+    s3_public_endpoint: ""          # where phones reach the object store; empty means https://s3.<domain>
   monitoring:
     enabled: true                   # Prometheus and Grafana
     loki_enabled: false             # log collection, off until decided
@@ -52,6 +53,7 @@ versions:                           # TODO: pin every image and chart version, t
   dolibarr_image: "dolibarr/dolibarr:24.0.4@sha256:4224c5930f71b74685116772cccbc07beacf8f7a29556384fd7464836fe9ea03"  # verified 2026-11-28
   busybox_image: "busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"  # verified 2026-11-28
   rclone_image: "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"  # verified 2026-11-28
+  redis_image: "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"  # the version the backend's compose file uses, verified 2026-12-02
   kube_prometheus_stack_chart: "94.2.0"  # prometheus-community chart (app v0.95.2), verified 2026-11-28
 chart_sha256:                       # SHA-256 of each chart archive: equals the digest in its official index; checked by scripts/verify-images.sh
   cert_manager_chart: "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"

@@ -15,12 +15,14 @@ resource "helm_release" "cryfio" {
   wait      = true
   timeout   = 900
   values = [yamlencode({
-    chartHash  = local.chart_hash
-    tls        = { mode = local.cfg.tls.mode }
-    acme       = local.cfg.acme
-    namespaces = local.namespaces
-    domain     = local.cfg.domain
-    hosts      = local.cfg.hosts
+    chartHash = local.chart_hash
+    # Redis reads its password only when it starts: this fingerprint restarts it when the password changes.
+    redisAuthHash = nonsensitive(sha256(local.app.redis_password))
+    tls           = { mode = local.cfg.tls.mode }
+    acme          = local.cfg.acme
+    namespaces    = local.namespaces
+    domain        = local.cfg.domain
+    hosts         = local.cfg.hosts
     recovery = {
       enabled       = local.cfg.recovery.enabled
       sourceSuffix  = local.cfg.recovery.source_suffix
@@ -32,6 +34,7 @@ resource "helm_release" "cryfio" {
       dolibarr = local.cfg.versions.dolibarr_image
       rclone   = local.cfg.versions.rclone_image
       busybox  = local.cfg.versions.busybox_image
+      redis    = local.cfg.versions.redis_image
     }
     s3 = {
       endpointUrl = local.contract.s3.endpoint_url
@@ -47,6 +50,7 @@ resource "helm_release" "cryfio" {
     kubernetes_secret_v1.cloud_s3,
     kubernetes_secret_v1.private_s3,
     kubernetes_secret_v1.dolibarr_admin,
+    kubernetes_secret_v1.redis_auth,
     helm_release.kube_prometheus_stack,
   ]
 }
