@@ -1,8 +1,9 @@
 # Firewall rules between namespaces (AR-15). By default no pod in the platform's namespaces accepts incoming
 # traffic; the rules below open only what the platform needs. Outgoing traffic is not restricted.
-# Rules added so far: pods of a namespace may talk to each other (data and admin), the PostgreSQL operator may
-# reach the database pods it manages, the application and sync namespaces may reach the main database and the
-# object store, and the ingress controller may reach the object store. More are added with each workload.
+# Rules added so far: pods of a namespace may talk to each other (data and admin; Redis is left out, see
+# cryfio-data/redis.yaml), the PostgreSQL operator may reach the database pods it manages, the application and sync
+# namespaces may reach the main database and the object store, and the ingress controller may reach the object store.
+# More are added with each workload.
 {{- range .Values.namespaces }}
 ---
 apiVersion: networking.k8s.io/v1
@@ -23,7 +24,15 @@ metadata:
   name: allow-same-namespace
   namespace: {{ . }}
 spec:
+{{- if eq . "cryfio-data" }}
+  podSelector:                  # every pod but Redis, which only the backend may reach
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: [redis]
+{{- else }}
   podSelector: {}
+{{- end }}
   policyTypes:
     - Ingress
   ingress:

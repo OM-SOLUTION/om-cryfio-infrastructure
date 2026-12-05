@@ -1,6 +1,7 @@
 # Redis holds the backend's short-lived state: registration tokens, login challenges and sessions. One instance with
-# an append-only file on a small disk, protected by a password, reachable from the application namespace. Not backed
-# up: losing it only logs users out.
+# an append-only file on a small disk, protected by a password, reachable only from the backend pods (the
+# same-namespace rule in cluster-wide/network-policies.yaml leaves it out). Not backed up: losing it only logs users
+# out.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -98,9 +99,12 @@ spec:
     - Ingress
   ingress:
     - from:
-        - namespaceSelector:
+        - namespaceSelector:              # one entry: the backend pods of the application namespace
             matchLabels:
               kubernetes.io/metadata.name: cryfio-app
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: backend
       ports:
         - protocol: TCP
           port: 6379
