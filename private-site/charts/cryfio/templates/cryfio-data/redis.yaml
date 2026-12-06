@@ -65,8 +65,7 @@ spec:
             capabilities:
               drop: [ALL]
           resources:
-            requests: {memory: 32Mi, cpu: 20m}
-            limits: {memory: 128Mi, cpu: 250m}
+            {{- toYaml .Values.resources.redis | nindent 12 }}
       volumes:
         - name: data
           persistentVolumeClaim:

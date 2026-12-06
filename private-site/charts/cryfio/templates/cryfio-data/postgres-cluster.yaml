@@ -47,17 +47,12 @@ spec:
     size: {{ .Values.postgres.storageSize }}
     storageClass: local-path
   resources:
-    requests:
-      memory: 1Gi
-      cpu: 500m
-    limits:
-      memory: 1Gi
-      cpu: 500m
+    {{- toYaml .Values.resources.postgres | nindent 4 }}
   monitoring:
     enablePodMonitor: true
   postgresql:
     parameters:
-      shared_buffers: 256MB
+      shared_buffers: {{ .Values.postgres.sharedBuffers | quote }}
 {{- if .Values.recovery.enabled }}
 {{- if eq .Values.recovery.sourceSuffix .Values.recovery.archiveSuffix }}
 {{- fail "recovery.archive_suffix must differ from recovery.source_suffix: a restored database must not write into the archive it is restored from" }}

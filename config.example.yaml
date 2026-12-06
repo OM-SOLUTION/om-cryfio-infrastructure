@@ -35,6 +35,32 @@ private_site:
   monitoring:
     enabled: true                   # Prometheus and Grafana
     loki_enabled: true              # log storage (Loki, AR-19); the collector comes with it once built
+  postgres:
+    shared_buffers: 256MB           # about a quarter of resources.postgres.limits.memory: change them together
+  resources:                        # CPU and memory per workload; a profile overrides only the numbers that differ
+    postgres:                       # main database (requests equal limits, as CloudNativePG recommends)
+      requests: {memory: 1Gi, cpu: 500m}
+      limits: {memory: 1Gi, cpu: 500m}
+    dolibarr_db:
+      requests: {memory: 512Mi, cpu: 250m}
+      limits: {memory: 512Mi, cpu: 250m}
+    dolibarr:
+      requests: {memory: 256Mi, cpu: 100m}
+      limits: {memory: 512Mi, cpu: 500m}
+    redis:
+      requests: {memory: 32Mi, cpu: 20m}
+      limits: {memory: 128Mi, cpu: 250m}
+    sync:                           # the rclone replica sync
+      requests: {memory: 128Mi, cpu: 50m}
+      limits: {memory: 512Mi, cpu: "1"}
+    cronjobs:                       # the three placeholder cleanup jobs in cryfio-app
+      limits: {memory: 32Mi, cpu: 50m}
+    backend:
+      requests: {memory: 512Mi, cpu: 100m}
+      limits: {memory: 1Gi, cpu: "2"}
+    backend_stub:                   # answers /health when no backend image is set
+      requests: {memory: 16Mi, cpu: 10m}
+      limits: {memory: 64Mi, cpu: 100m}
 recovery:                           # a replacement server keeps its recovery plan for as long as it lives (docs/runbooks/restore.md)
   enabled: false                    # true only on a replacement server: the databases are restored from the bucket and the replica sync starts suspended
   source_suffix: ""                 # archive restored from: empty for the first server's (cryfio-db), else the lost server's archive_suffix

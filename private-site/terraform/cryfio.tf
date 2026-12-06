@@ -41,6 +41,15 @@ resource "helm_release" "cryfio" {
       bucket      = local.contract.s3.bucket
       region      = local.contract.s3.region
     }
+    postgres = { sharedBuffers = local.cfg.private_site.postgres.shared_buffers }
+    resources = {
+      postgres   = local.cfg.private_site.resources.postgres
+      dolibarrDb = local.cfg.private_site.resources.dolibarr_db
+      dolibarr   = local.cfg.private_site.resources.dolibarr
+      redis      = local.cfg.private_site.resources.redis
+      sync       = local.cfg.private_site.resources.sync
+      cronjobs   = local.cfg.private_site.resources.cronjobs
+    }
   })]
   depends_on = [
     helm_release.cert_manager,
