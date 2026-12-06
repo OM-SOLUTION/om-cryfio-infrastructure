@@ -40,8 +40,8 @@ The cloud-site bucket is not reachable with this key and the backend never needs
 - Developing on your own machine against the cluster: `kubectl -n cryfio-data port-forward svc/cryfio-db-rw 5432` (use
   `localhost` in the URL and the same user and password), and either `port-forward svc/garage 3900` or add
   `192.168.56.10 api.cryfio.test s3.cryfio.test` to your hosts file and trust the CA:
-  `kubectl -n cert-manager get secret cryfio-local-ca -o jsonpath='{.data.ca\.crt}'` (base64-decoded). A Compose stack for
-  working without a cluster (`dev/compose.dev.yaml`) is not written yet.
+  `kubectl -n cert-manager get secret cryfio-local-ca -o jsonpath='{.data.ca\.crt}'` (base64-decoded). There is no Compose stack for
+  working without a cluster.
 
 ## 3. Object storage and pre-signed URLs (what the app expects)
 

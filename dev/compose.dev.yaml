@@ -1,2 +1,0 @@
-# Local PostgreSQL, Garage and Dolibarr with the same settings as the cluster,
-# so the backend can be developed and tested without the private site. Not written yet.

@@ -46,7 +46,6 @@ The software requirements specification (SRS) and the architecture diagram are t
 | `secrets/` | SOPS-encrypted files, one folder per plan, kept outside git (this repository is public); only the README is committed |
 | `scripts/` | Health check, version and checksum verification, object-store setup, file restore |
 | `docs/runbooks/` | Install, upgrade, restore, secret rotation, self-hosted → AWS migration |
-| `dev/` | Compose stack (PostgreSQL, Garage, Dolibarr) for developing without the cluster; not written yet |
 | `config.example.yaml` | Defaults shared by every plan |
 | `profiles/` | One file per deployment plan (currently `local`); each overrides only what differs from the defaults |
 
