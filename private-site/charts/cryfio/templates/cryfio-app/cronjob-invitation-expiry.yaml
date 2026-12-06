@@ -21,4 +21,4 @@ spec:
               image: {{ .Values.images.busybox | quote }}
               command: ["sh", "-c", "echo 'invitation-expiry: not implemented yet'"]
               resources:
-                limits: {memory: 32Mi, cpu: 50m}
+                {{- toYaml .Values.resources.cronjobs | nindent 16 }}

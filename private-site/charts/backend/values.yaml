@@ -3,3 +3,9 @@ image: ""          # empty: deploy the stub
 stubImage: ""
 replicas: 1
 envHash: ""
+resources:                    # the backend container
+  requests: {memory: 512Mi, cpu: 100m}
+  limits: {memory: 1Gi, cpu: "2"}
+stubResources:                # the stub that answers /health when no image is set
+  requests: {memory: 16Mi, cpu: 10m}
+  limits: {memory: 64Mi, cpu: 100m}

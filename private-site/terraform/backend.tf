@@ -13,11 +13,13 @@ resource "helm_release" "backend" {
   wait      = true
   timeout   = 600
   values = [yamlencode({
-    chartHash = local.backend_chart_hash
-    image     = local.backend_image # empty: the stub is deployed instead
-    stubImage = local.cfg.versions.busybox_image
-    replicas  = local.cfg.private_site.backend.replicas
-    envHash   = nonsensitive(sha1(jsonencode(local.backend_env))) # restarts the pods when a setting changes
+    chartHash     = local.backend_chart_hash
+    image         = local.backend_image # empty: the stub is deployed instead
+    stubImage     = local.cfg.versions.busybox_image
+    replicas      = local.cfg.private_site.backend.replicas
+    envHash       = nonsensitive(sha1(jsonencode(local.backend_env))) # restarts the pods when a setting changes
+    resources     = local.cfg.private_site.resources.backend
+    stubResources = local.cfg.private_site.resources.backend_stub
   })]
   depends_on = [helm_release.cryfio, kubernetes_secret_v1.backend_env]
 }

@@ -39,3 +39,22 @@ dolibarr:
 postgres:
   storageSize: 5Gi
   backupRetention: 14d        # base backups and archived WAL older than this are removed from the bucket
+  sharedBuffers: 256MB        # about a quarter of resources.postgres.limits.memory: change them together
+resources:                    # CPU and memory per workload; the defaults are what the local plan has always used
+  postgres:                   # main database (requests equal limits, as CloudNativePG recommends)
+    requests: {memory: 1Gi, cpu: 500m}
+    limits: {memory: 1Gi, cpu: 500m}
+  dolibarrDb:
+    requests: {memory: 512Mi, cpu: 250m}
+    limits: {memory: 512Mi, cpu: 250m}
+  dolibarr:
+    requests: {memory: 256Mi, cpu: 100m}
+    limits: {memory: 512Mi, cpu: 500m}
+  redis:
+    requests: {memory: 32Mi, cpu: 20m}
+    limits: {memory: 128Mi, cpu: 250m}
+  sync:                       # the rclone replica sync
+    requests: {memory: 128Mi, cpu: 50m}
+    limits: {memory: 512Mi, cpu: "1"}
+  cronjobs:                   # the three placeholder cleanup jobs in cryfio-app
+    limits: {memory: 32Mi, cpu: 50m}

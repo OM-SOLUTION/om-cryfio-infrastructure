@@ -50,8 +50,7 @@ spec:
             capabilities:
               drop: [ALL]
           resources:
-            requests: {memory: 512Mi, cpu: 100m}
-            limits: {memory: 1Gi, cpu: "2"}
+            {{- toYaml .Values.resources | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -109,12 +108,7 @@ spec:
             capabilities:
               drop: [ALL]
           resources:
-            requests:
-              memory: 16Mi
-              cpu: 10m
-            limits:
-              memory: 64Mi
-              cpu: 100m
+            {{- toYaml .Values.stubResources | nindent 12 }}
       volumes:
         - name: www
           configMap:

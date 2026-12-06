@@ -44,12 +44,7 @@ spec:
     size: {{ .Values.dolibarr.dbStorageSize }}
     storageClass: local-path
   resources:
-    requests:
-      memory: 512Mi
-      cpu: 250m
-    limits:
-      memory: 512Mi
-      cpu: 250m
+    {{- toYaml .Values.resources.dolibarrDb | nindent 4 }}
   monitoring:
     enablePodMonitor: true
 {{- if .Values.recovery.enabled }}

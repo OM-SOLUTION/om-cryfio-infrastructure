@@ -78,5 +78,4 @@ spec:
                 - name: RCLONE_CONFIG_CLOUD_SECRET_ACCESS_KEY
                   valueFrom: {secretKeyRef: {name: cloud-s3, key: ACCESS_SECRET_KEY}}
               resources:
-                requests: {memory: 128Mi, cpu: 50m}
-                limits: {memory: 512Mi, cpu: "1"}
+                {{- toYaml .Values.resources.sync | nindent 16 }}
