@@ -34,7 +34,7 @@ private_site:
     s3_public_endpoint: ""          # where phones reach the object store; empty means https://s3.<domain>
   monitoring:
     enabled: true                   # Prometheus and Grafana
-    loki_enabled: false             # log collection, off until decided
+    loki_enabled: true              # log storage (Loki, AR-19); the collector comes with it once built
 recovery:                           # a replacement server keeps its recovery plan for as long as it lives (docs/runbooks/restore.md)
   enabled: false                    # true only on a replacement server: the databases are restored from the bucket and the replica sync starts suspended
   source_suffix: ""                 # archive restored from: empty for the first server's (cryfio-db), else the lost server's archive_suffix
@@ -55,9 +55,15 @@ versions:                           # TODO: pin every image and chart version, t
   rclone_image: "rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"  # verified 2026-11-28
   redis_image: "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"  # the version the backend's compose file uses, verified 2026-12-02
   kube_prometheus_stack_chart: "94.2.0"  # prometheus-community chart (app v0.95.2), verified 2026-11-28
-chart_sha256:                       # SHA-256 of each chart archive: equals the digest in its official index; checked by scripts/verify-images.sh
+  loki_chart: "21.6.6"               # Loki logs, grafana-community.github.io/helm-charts (Loki 3.7.11; the chart moved there in March 2026), verified 2026-12-06
+  alloy_chart: "1.16.0"              # Grafana Alloy, the log collector (Promtail is end of life), grafana.github.io/helm-charts (Alloy v1.22.0), verified 2026-12-06
+  loki_image: "grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e"  # verified 2026-12-06
+  alloy_image: "grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189"  # verified 2026-12-06
+chart_sha256:                      # SHA-256 of each chart archive: equals the digest in its official index; checked by scripts/verify-images.sh
   cert_manager_chart: "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
   cloudnative_pg_chart: "9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
   plugin_barman_cloud_chart: "7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd"
   garage_chart: "47bea87da62980dc53768e903df3c49c771d4cb416cce15169431ac0f9428347"
   kube_prometheus_stack_chart: "5717fa4bc926902b60353bbf162201cb040f627ce7dd7286de6596327ad5301b"
+  loki_chart: "09afad3608fd2443dac9d38c145e1446b8085d59aac43515583f80ad0d404f37"
+  alloy_chart: "efb95c875245af3c73a93b50331dfcece7cd573d5f788d934748a741c9c1747a"

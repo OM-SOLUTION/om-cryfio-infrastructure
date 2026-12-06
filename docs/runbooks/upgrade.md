@@ -9,7 +9,8 @@ The routine for keeping the platform current, and how to move each part to a new
    pinned chart, image and the k3s release still exist and that every digest still matches (drilled: 12 of 12 passed on 2026-11-28).
    It checks existence and integrity, not freshness.
 2. Look for newer versions from the official sources: k3s `https://update.k3s.io/v1-release/channels` (stable), chart indexes
-   (`charts.jetstack.io`, `cloudnative-pg.github.io/charts`, `prometheus-community.github.io/helm-charts`, `garagehq.deuxfleurs.fr/_helm`),
+   (`charts.jetstack.io`, `cloudnative-pg.github.io/charts`, `prometheus-community.github.io/helm-charts`, `garagehq.deuxfleurs.fr/_helm`, `grafana-community.github.io/helm-charts` for Loki,
+   `grafana.github.io/helm-charts` for Alloy),
    image tags on their registries, Terraform providers on `registry.terraform.io`. Read each project's release notes first.
 3. Never write a version you have not looked up; replace `tag@digest` pairs together and re-run `verify-images.sh`.
 

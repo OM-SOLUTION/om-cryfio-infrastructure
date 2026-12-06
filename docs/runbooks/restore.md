@@ -133,7 +133,7 @@ separate command, and the segment was confirmed archived: on B the marker rows w
 Both servers of 2026-12-04 ran the backend placeholder: a restore with the real backend image is **not drilled**.
 
 **Not covered by the backups (found by the drill):** Dolibarr's own files (its `conf.php`, `install.lock` and documents live on
-persistent volumes of the lost server; only its database is in the bucket), and the monitoring history (Prometheus data).
+persistent volumes of the lost server; only its database is in the bucket), and the monitoring history (Prometheus data) and the logs (Loki, 14 days on a local volume): after a replacement both start empty.
 After a replacement, Dolibarr comes back as a fresh installation pointing at the restored database and has to be configured
 again until a backup of its volumes is added.
 

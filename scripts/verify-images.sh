@@ -63,6 +63,8 @@ CHARTS = {
     "plugin_barman_cloud_chart": ("https://cloudnative-pg.github.io/charts/index.yaml", "plugin-barman-cloud"),
     "kube_prometheus_stack_chart": ("https://prometheus-community.github.io/helm-charts/index.yaml", "kube-prometheus-stack"),
     "garage_chart": ("https://garagehq.deuxfleurs.fr/_helm/index.yaml", "garage"),
+    "loki_chart": ("https://grafana-community.github.io/helm-charts/index.yaml", "loki"),
+    "alloy_chart": ("https://grafana.github.io/helm-charts/index.yaml", "alloy"),
 }
 
 indexes = {}   # chart index files already downloaded

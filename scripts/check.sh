@@ -9,6 +9,7 @@
 #   4. the WireGuard tunnel and the replica sync to the cloud bucket
 #   5. HTTPS: the backend, the object store and the certificates
 #   6. firing alerts
+#   7. logs: Loki answers, the collector (Alloy) runs, recent log lines arrive (only when the plan enables Loki)
 #
 # It only reads, with one exception: it starts a small short-lived pod to test
 # the tunnel, and removes it again. Run it from the operator workstation (WSL),
@@ -67,6 +68,9 @@ JQ_CERTS_NOT_READY='
 # Names of the alerts firing in Prometheus.
 JQ_FIRING='[.data.alerts[] | select(.state == "firing") | .labels.alertname] | unique | .[]'
 
+# Alloy pods that are running with every container ready.
+JQ_ALLOY_READY='[.items[] | select(.status.phase == "Running" and ([.status.containerStatuses[]? | .ready] | all))] | length'
+
 # The databases the chart creates (namespace/name): each one must exist and have a completed backup.
 EXPECTED_DATABASES="cryfio-data/cryfio-db cryfio-admin/dolibarr-db"
 
@@ -74,6 +78,7 @@ EXPECTED_DATABASES="cryfio-data/cryfio-db cryfio-admin/dolibarr-db"
 MAX_BACKUP_AGE_HOURS=36     # a backup is taken every night
 MAX_SYNC_AGE_HOURS=2        # the sync runs every 30 minutes (same limit as the CryfioSyncStale alert)
 MIN_CERT_DAYS=14            # same limit as the CryfioCertificateExpiring alert
+MAX_LOG_AGE_MINUTES=30      # some component of the cluster logs more often than this
 
 
 # -----------------------------------------------------------------------------
@@ -418,6 +423,52 @@ check_alerts() {
 
 
 # -----------------------------------------------------------------------------
+# 7. Logs (Loki and Alloy, AR-19)
+# -----------------------------------------------------------------------------
+check_logs() {
+  # Only when the plan installs Loki (private_site.monitoring.enabled and loki_enabled).
+  if [ "$MONITORING_ENABLED" != "True" ] || [ "$LOKI_ENABLED" != "True" ]; then
+    return 0
+  fi
+  section "Logs"
+  local loki="/api/v1/namespaces/monitoring/services/loki:3100/proxy" answer pods ready since lines latest
+
+  # Loki has no shell and is not exposed: ask it through the Kubernetes API proxy, like Prometheus.
+  answer=$(kc get --raw "$loki/ready" 2>/dev/null || true)
+  if [ "$answer" = "ready" ]; then
+    report ok "Loki" "ready"
+  else
+    report problem "Loki" "does not answer ready (not running, or its network policy blocks the check)"
+  fi
+
+  # The collector: one Alloy pod with every container ready.
+  if pods=$(kc -n monitoring get pods -l app.kubernetes.io/name=alloy -o json 2>/dev/null); then
+    ready=$(jq "$JQ_ALLOY_READY" <<<"$pods")
+  else
+    ready=0
+  fi
+  if [ "$ready" -ge 1 ]; then
+    report ok "log collector" "Alloy running"
+  else
+    report problem "log collector" "no ready Alloy pod: no new logs reach Loki"
+  fi
+
+  # Logs are arriving: any line of any namespace within the last MAX_LOG_AGE_MINUTES.
+  since="$(date -d "$MAX_LOG_AGE_MINUTES minutes ago" +%s)000000000"
+  if lines=$(kc get --raw "$loki/loki/api/v1/query_range?query=%7Bnamespace%3D~%22.%2B%22%7D&limit=1&direction=backward&start=$since" 2>/dev/null); then
+    latest=$(jq -r '.data.result[0].stream.namespace // empty' <<<"$lines" 2>/dev/null || true)
+    if [ -n "$latest" ]; then
+      report ok "log lines arriving" "a line from $latest in the last $MAX_LOG_AGE_MINUTES minutes"
+    else
+      report warn "log lines arriving" "no line in the last $MAX_LOG_AGE_MINUTES minutes (normal just after a start)"
+    fi
+  else
+    report warn "log lines arriving" "Loki could not be queried"
+  fi
+}
+
+
+# -----------------------------------------------------------------------------
 # Run everything
 # -----------------------------------------------------------------------------
 main() {
@@ -437,6 +488,8 @@ main() {
   CLOUD_HOST="$(cfg cloud.wireguard.server_endpoint)"
   CLOUD_HOST="${CLOUD_HOST%%:*}"
   NODE_IP="$(cfg private_site.node_ip)"
+  MONITORING_ENABLED="$(cfg private_site.monitoring.enabled)"
+  LOKI_ENABLED="$(cfg private_site.monitoring.loki_enabled)"
   DOMAIN="$(cfg domain)"
   API_NAME="$(cfg hosts.api)"
   S3_NAME="$(cfg hosts.s3)"
@@ -455,6 +508,7 @@ main() {
     check_tunnel
     check_https
     check_alerts
+    check_logs
   else
     printf '\n  The other cluster checks were skipped: the cluster is not reachable.\n'
   fi
